@@ -1,0 +1,34 @@
+{
+  "openalex_page1.json": {
+    "origin": "docs/documentation/uploads/OpenAlex/openalex_oql_page1.json",
+    "note": "minimized 2-work excerpt with a next_cursor"
+  },
+  "openalex_page2.json": {
+    "origin": "docs/documentation/uploads/OpenAlex/openalex_oql_page2.json.json",
+    "note": "minimized terminal page (no next_cursor)"
+  },
+  "crossref_page1.json": {
+    "origin": "docs/documentation/uploads/Crossref/crossref_cursor_page1.json",
+    "note": "minimized 2-item excerpt with next-cursor"
+  },
+  "crossref_recovery.json": {
+    "origin": "docs/documentation/uploads/Crossref/crossref_doi_recovery_positive.json",
+    "note": "positive DOI-recovery candidate (exact title, surname, year)"
+  },
+  "core_page1.json": {
+    "origin": "docs/documentation/uploads/CORE/core_offset_page1.json",
+    "note": "minimized works-search excerpt"
+  },
+  "doaj_page1.json": {
+    "origin": "docs/documentation/uploads/DOAJ/doaj_phrase_page1.json",
+    "note": "minimized article-search excerpt"
+  },
+  "europepmc_page1.json": {
+    "origin": "docs/documentation/uploads/EuropePMC/europepmc_boolean_year.json",
+    "note": "minimized core result with nextCursorMark"
+  },
+  "europepmc_empty.json": {
+    "origin": "docs/documentation/SUMMARY/EUROPEPMC_QUERY_TRANSLATION.md",
+    "note": "version-only envelope (incomplete), retryable"
+  }
+}

@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Application runtime artifacts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.part
+logs/
+downloads/
+/datasets/
+/runtime/
+port.json
+
+# Node (frontend, later)
+node_modules/
+
+# Rust (Tauri shell, later)
+target/
+src-tauri/binaries/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Playwright artifacts
+frontend/playwright-report/
+frontend/test-results/
+
+# Frontend coverage output
+frontend/coverage/
+
+# Local-only workspace folders (never pushed)
+/general/
+/removed/
+/old-versions/
+/TEST/
+/STRUCTURE.md

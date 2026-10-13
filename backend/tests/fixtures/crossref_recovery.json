@@ -1,0 +1,16 @@
+{
+  "message": {
+    "items-per-page": 5,
+    "total-results": 1,
+    "items": [
+      {
+        "DOI": "10.4149/km_2014_3_125",
+        "title": ["Extremely slow carbon diffusion in carbon-supersaturated surface of ferrite"],
+        "published-print": {"date-parts": [[2021]]},
+        "author": [
+          {"given": "J.", "family": "CERMAK", "sequence": "first"}
+        ]
+      }
+    ]
+  }
+}

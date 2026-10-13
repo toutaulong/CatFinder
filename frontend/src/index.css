@@ -1,0 +1,32 @@
+/* SPDX-FileCopyrightText: 2026 Artem Kosianchuk */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #8a6800;
+  --color-functional-gold: #8a6800;
+  --color-identity-gold: #6f5400;
+  --color-gold-text: #7A5F00;
+  --color-surface: #FFFFFF;
+  --color-body: #14120C;
+  --color-panel: #FDF6E0;
+  --color-rule: #E6E2D6;
+}
+
+body {
+  @apply bg-surface text-body antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-functional-gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

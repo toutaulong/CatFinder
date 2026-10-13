@@ -1,0 +1,43 @@
+{
+  "meta": {"count": 2, "page": 1, "per_page": 100, "next_cursor": "cursor-abc"},
+  "results": [
+    {
+      "id": "https://openalex.org/W1",
+      "doi": "https://doi.org/10.1000/example1",
+      "title": "Example OpenAlex Title One",
+      "display_name": "Example OpenAlex Title One",
+      "publication_year": 2021,
+      "publication_date": "2021-06-15",
+      "ids": {"openalex": "https://openalex.org/W1", "doi": "https://doi.org/10.1000/example1"},
+      "language": "en",
+      "type": "article",
+      "primary_location": {
+        "landing_page_url": "https://example.com/1",
+        "source": {"display_name": "Journal One", "issn_l": "1234-5678", "host_organization_name": "Pub One"},
+        "license": "cc-by",
+        "version": "publishedVersion"
+      },
+      "open_access": {"is_oa": true, "oa_status": "diamond", "oa_url": "https://example.com/1.pdf"},
+      "authorships": [
+        {"author_position": "first", "author": {"display_name": "Alice Smith"}},
+        {"author_position": "middle", "author": {"display_name": "Bob Jones"}}
+      ],
+      "abstract_inverted_index": {"The": [0], "abstract": [1]},
+      "cited_by_count": 5,
+      "is_retracted": false
+    },
+    {
+      "id": "https://openalex.org/W2",
+      "doi": "https://doi.org/10.1000/example2",
+      "title": "Example OpenAlex Title Two",
+      "publication_year": 2020,
+      "publication_date": "2020-01-01",
+      "type": "article",
+      "primary_location": {"landing_page_url": "https://example.com/2"},
+      "open_access": {"is_oa": false, "oa_status": "closed"},
+      "authorships": [{"author_position": "first", "author": {"display_name": "Carol White"}}],
+      "cited_by_count": 0,
+      "is_retracted": false
+    }
+  ]
+}

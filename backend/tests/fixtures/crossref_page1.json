@@ -1,0 +1,35 @@
+{
+  "message": {
+    "items-per-page": 2,
+    "total-results": 2,
+    "next-cursor": "cursor-xyz",
+    "items": [
+      {
+        "DOI": "10.4149/km_2012_4_277",
+        "title": ["The properties of diamond-like carbon coatings used for artificial joints"],
+        "published-print": {"date-parts": [[2021]]},
+        "publisher": "Central Library of the Slovak Academy of Sciences",
+        "type": "journal-article",
+        "container-title": ["Metallic Materials"],
+        "ISSN": ["0023-432X"],
+        "is-referenced-by-count": 1,
+        "author": [
+          {"given": "M.", "family": "MADEJ", "sequence": "first"},
+          {"given": "D.", "family": "OZIMINA", "sequence": "additional"}
+        ],
+        "URL": "https://doi.org/10.4149/km_2012_4_277"
+      },
+      {
+        "DOI": "10.4149/km_2014_3_125",
+        "title": ["Extremely slow carbon diffusion in carbon-supersaturated surface of ferrite"],
+        "published-print": {"date-parts": [[2021]]},
+        "publisher": "Central Library of the Slovak Academy of Sciences",
+        "type": "journal-article",
+        "author": [
+          {"given": "J.", "family": "CERMAK", "sequence": "first"}
+        ],
+        "URL": "https://doi.org/10.4149/km_2014_3_125"
+      }
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 Artem Kosianchuk
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests for PDF/HTML/archive validation and body classification (spec §9)."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+
+from catfinder.enums import FetchOutcome
+from catfinder.retrieval.validate import (
+    classify_html_body,
+    classify_response,
+    normalize_license,
+    validate_docx,
+    validate_pdf,
+    validate_zip,
+)
+
+
+def _pdf(size: int = 12_000, with_eof: bool = True) -> bytes:
+    body = b"%PDF-1.4\n" + b"x" * size
+    return body + b"\n%%EOF" if with_eof else body
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
+
+
+def test_classify_response_status_first() -> None:
+    assert classify_response(404) == FetchOutcome.NOT_FOUND
+    assert classify_response(429) == FetchOutcome.THROTTLED
+    assert classify_response(403) == FetchOutcome.BLOCKED
+    assert classify_response(500) == FetchOutcome.NETWORK_ERROR
+    assert classify_response(200) == FetchOutcome.SUCCESS
+    assert classify_response(None) == FetchOutcome.DECLARED_BLOCKED
+
+
+def test_validate_pdf() -> None:
+    assert validate_pdf(_pdf()).ok is True
+    assert validate_pdf(b"<html><body>paywall</body></html>").fail_reason == "html_instead_of_pdf"
+    assert validate_pdf(b"not a pdf" * 100).fail_reason == "invalid_pdf"
+    assert validate_pdf(b"%PDF-1.4\n%%EOF").fail_reason == "invalid_pdf"  # too small
+    assert validate_pdf(_pdf(with_eof=False)).fail_reason == "invalid_pdf"  # truncated
+    assert validate_pdf(_pdf(), max_bytes=100).fail_reason == "too_large"
+
+
+def test_classify_html_body() -> None:
+    assert classify_html_body("<html>checking your browser</html>") == FetchOutcome.CHALLENGE
+    assert classify_html_body("<html>sign in to access</html>") == FetchOutcome.PAYWALLED
+    assert classify_html_body("<html>404 not found</html>") == FetchOutcome.NOT_FOUND
+    assert (
+        classify_html_body('<meta name="citation_pdf_url" content="x.pdf">') == FetchOutcome.SUCCESS
+    )
+    assert classify_html_body("<html>generic shell</html>") == FetchOutcome.INVALID_CONTENT
+
+
+def test_normalize_license() -> None:
+    assert normalize_license("CC BY-NC-ND 4.0") == "cc-by-nc-nd"
+    assert normalize_license("Creative Commons Attribution License") == "cc-by"
+    assert normalize_license("arXiv non-exclusive distribution licence 1.0") == "arxiv-nonexclusive"
+    assert normalize_license("gibberish") == "unknown"
+    assert normalize_license(None) is None
+
+
+def test_validate_zip() -> None:
+    assert validate_zip(_zip({"a.txt": b"hello", "b.txt": b"world"})).ok is True
+    assert validate_zip(_zip({"../evil.txt": b"x"})).ok is False  # traversal
+    assert validate_zip(b"not a zip").ok is False  # corrupt
+
+
+def test_validate_docx() -> None:
+    minimal = _zip({"[Content_Types].xml": b"<Types/>", "word/document.xml": b"<document/>"})
+    assert validate_docx(minimal).ok is True
+    assert validate_docx(_zip({"word/document.xml": b"<document/>"})).ok is False
+    macro_docx = _zip(
+        {
+            "[Content_Types].xml": b"<T/>",
+            "word/document.xml": b"<d/>",
+            "word/vbaProject.bin": b"x",
+        }
+    )
+    assert validate_docx(macro_docx).ok is False

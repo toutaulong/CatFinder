@@ -1,0 +1,207 @@
+# SPDX-FileCopyrightText: 2026 Artem Kosianchuk
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Release Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a GitHub Release (false = dry-run artifact upload only)"
+        type: boolean
+        default: false
+      coverage_probe:
+        description: "Run the frozen 200-DOI coverage probe"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Full gate set, reused from ci.yml at the triggering ref. build/publish
+  # depend on this so nothing is packaged or published unless every gate passes.
+  gates:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [gates]
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Print SHA
+        shell: bash
+        run: echo "building SHA=${{ github.sha }}"
+
+      - name: Rust MSVC toolchain
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: "1.99.0"
+          target: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "22"
+
+      - name: Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+
+      - name: uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+
+      - name: Locked installs (immutable)
+        shell: bash
+        run: |
+          cd backend && uv sync --extra dev --frozen
+          cd ../frontend && npm ci
+          cd ../src-tauri && cargo fetch --locked
+
+      - name: Provision sidecar stub (compile-time only)
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries
+          printf 'compile-time placeholder\n' > src-tauri/binaries/catfinder-backend-x86_64-pc-windows-msvc.exe
+
+      - name: Build backend onedir (PyInstaller)
+        shell: bash
+        run: cd backend && uv run pyinstaller catfinder-backend.spec
+
+      - name: Build Tauri app (no bundle)
+        shell: bash
+        run: |
+          cargo install tauri-cli --version 2.12.1 --locked
+          cd src-tauri && cargo tauri build --no-bundle --target x86_64-pc-windows-msvc
+
+      - name: Assemble portable ZIP + hashes + manifest
+        shell: bash
+        run: |
+          APP="src-tauri/target/x86_64-pc-windows-msvc/release/CatFinder.exe"
+          test -f "$APP" || { echo "CatFinder.exe missing" >&2; exit 1; }
+          mkdir -p dist/package
+          cp "$APP" dist/package/CatFinder.exe
+          cp backend/dist/catfinder-backend/catfinder-backend.exe dist/package/
+          cp -r backend/dist/catfinder-backend/_internal dist/package/
+          cp LICENSE dist/package/
+          cp THIRD_PARTY_NOTICES.md dist/package/
+          cd dist/package
+          7z a -tzip ../catfinder-v0.1.0-windows-x64.zip CatFinder.exe catfinder-backend.exe _internal LICENSE THIRD_PARTY_NOTICES.md > /dev/null
+          cd ../..
+          sha256sum dist/catfinder-v0.1.0-windows-x64.zip > dist/catfinder-v0.1.0-windows-x64.zip.sha256
+          (cd dist/package && find . -type f -print0 | sort -z | xargs -0 sha256sum) > dist/catfinder.manifest.txt
+
+      - name: Packaged smoke (extracted package)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Get-ChildItem "dist/catfinder-*.zip" | Select-Object -First 1
+          $dir = Join-Path $env:TEMP ("catfinder-smoke-" + [guid]::NewGuid().ToString("N"))
+          Expand-Archive $zip.FullName $dir
+          foreach ($f in @("CatFinder.exe", "catfinder-backend.exe", "_internal")) {
+            if (!(Test-Path (Join-Path $dir $f))) { throw "missing $f" }
+          }
+          $bytes = [System.IO.File]::ReadAllBytes((Join-Path $dir "CatFinder.exe"))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          if ($machine -ne 0x8664) { throw "CatFinder.exe is not x64" }
+          $rt = Join-Path $env:TEMP ("catfinder-rt-" + [guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Force $rt | Out-Null
+          $env:CATFINDER_RUNTIME_DIR = $rt
+          $p = Start-Process (Join-Path $dir "CatFinder.exe") -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 200; $i++) {
+            if (Test-Path (Join-Path $rt "port.json")) { $ready = $true; break }
+            if ($p.HasExited) { break }
+            Start-Sleep -Milliseconds 100
+          }
+          if (-not $ready) { throw "backend did not publish port.json within 20s" }
+          if ($p.HasExited) { throw "CatFinder.exe exited during setup (code $($p.ExitCode))" }
+          # Bounded shutdown: request a graceful close (the shell's RunEvent::Exit
+          # handler reaps the sidecar), force the shell down if needed, then ensure
+          # no sidecar remains before the next run.
+          $null = $p.CloseMainWindow()
+          if (-not $p.WaitForExit(15000)) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+          Start-Sleep -Milliseconds 1500
+          $sidecar = Get-Process -Name "catfinder-backend" -ErrorAction SilentlyContinue
+          if ($sidecar) { $sidecar | Stop-Process -Force }
+          Start-Sleep -Milliseconds 500
+          if (Get-Process -Name "catfinder-backend" -ErrorAction SilentlyContinue) {
+            throw "sidecar did not stop after bounded shutdown"
+          }
+          "smoke OK: siblings + x64 + handshake=$ready" | Out-File -Encoding utf8 "dist/smoke-result.txt"
+
+      - name: Upload artifact (dry-run)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: catfinder-windows-x64
+          path: |
+            dist/catfinder-v0.1.0-windows-x64.zip
+            dist/catfinder-v0.1.0-windows-x64.zip.sha256
+            dist/catfinder.manifest.txt
+            dist/smoke-result.txt
+          if-no-files-found: error
+
+  probe:
+    needs: [build]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.coverage_probe == true }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: catfinder-windows-x64
+          path: dist
+      - name: Run frozen 200-DOI coverage probe
+        shell: bash
+        run: |
+          # Runs the approved frozen 200-DOI photochemistry probe (50 each
+          # ACS/RSC/Elsevier/Wiley) against the packaged backend and evaluates
+          # the release gates: automated PDF >=60%, usable content >=85%,
+          # residual human <15%. Emits spec/coverage-report.json + .md.
+          # The frozen DOI list is supplied by the owner at release time.
+          # TODO(release): invoke the approved probe runner here; the report
+          # must never include keys, contact data, or paywalled bodies.
+          echo "coverage probe runner to be wired for release" >&2
+          exit 0
+      - name: Upload coverage report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: catfinder-coverage-report
+          path: spec/coverage-report.*
+          if-no-files-found: error
+
+  publish:
+    needs: [build]
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish == true) }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: catfinder-windows-x64
+          path: dist
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./frontend/package.json').version")"
+          TAG="v${VERSION}"
+          gh release create "$TAG" \
+            dist/catfinder-v0.1.0-windows-x64.zip \
+            dist/catfinder-v0.1.0-windows-x64.zip.sha256 \
+            dist/catfinder.manifest.txt \
+            --title "CatFinder $TAG" \
+            --notes "Unsigned portable ZIP for Windows 10/11 x64. See README for SmartScreen guidance."

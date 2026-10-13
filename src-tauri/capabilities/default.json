@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main-window capability; file-opening is path-validated in the shell",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-close",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [{ "name": "catfinder-backend", "sidecar": true }]
+    },
+    "dialog:allow-open",
+    "opener:allow-open-url",
+    "opener:allow-open-path",
+    "window-state:allow-save-window-state",
+    "window-state:allow-restore-state"
+  ]
+}

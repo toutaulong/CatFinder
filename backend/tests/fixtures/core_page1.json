@@ -1,0 +1,21 @@
+{
+  "totalHits": 1,
+  "limit": 100,
+  "offset": 0,
+  "results": [
+    {
+      "id": 220753090,
+      "doi": "10.4028/www.scientific.net/ddf.47.55",
+      "title": "Diffusion of: Carbon",
+      "abstract": "A short abstract.",
+      "authors": [{"name": "Jane Doe"}],
+      "yearPublished": 1986,
+      "publishedDate": "1986-01-01T00:00:00+00:00",
+      "language": "en",
+      "publisher": "Trans Tech Publications, Ltd.",
+      "citationCount": 0,
+      "journals": [{"title": "Defect and Diffusion Forum"}],
+      "documentType": "journal-article"
+    }
+  ]
+}

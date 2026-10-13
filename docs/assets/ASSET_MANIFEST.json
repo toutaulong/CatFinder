@@ -1,0 +1,56 @@
+{
+  "authority": "docs/assets/",
+  "provenance": "Owner-created visual assets retrieved 2026-10-07 from the official CatFinder asset folder.",
+  "rights": "Project-owned. Distribution authorized for the CatFinder application only; see RIGHTS.md.",
+  "generated_at": "2026-10-07",
+  "assets": [
+    {
+      "file": "Catfinder logo.1.jpg",
+      "role": "header logo source",
+      "width": 1684,
+      "height": 291,
+      "sha256": "a63089b5697a92e0d195d08e90e62cea261e5675570471ff43861e7c651e402a"
+    },
+    {
+      "file": "icon.png",
+      "role": "application icon source (>=480px)",
+      "width": 2048,
+      "height": 2048,
+      "sha256": "0600f49297da5a84257427befe8d8d30feb1140b214a41170631cc064092b846"
+    },
+    {
+      "file": "icon_white.jpg",
+      "role": "application icon source (light background)",
+      "width": 2048,
+      "height": 2048,
+      "sha256": "8014a79ca5d8f04458069c3620e4a169243717b0cb1802fc7116ae029a43125e"
+    },
+    {
+      "file": "icon.ico",
+      "role": "Windows icon (ICO)",
+      "frames": [16, 24, 32, 48, 64, 72, 96, 128, 256],
+      "sha256": "3ff09632a10312ce59b17444ada3278a7cd51d3c81b64b77ff8c78dea16a7ed4"
+    },
+    {
+      "file": "icon_ico_largest.png",
+      "role": "largest ICO frame exported as PNG",
+      "width": 256,
+      "height": 256,
+      "sha256": "39750c71dcd6af85a5e6810c5fa5abb0f67fd15f2e821fed2c498ae31a120f9a"
+    },
+    {
+      "file": "splash.png",
+      "role": "splash image",
+      "width": 1408,
+      "height": 736,
+      "sha256": "bf9962f78de0402548e02daa34ac294aec134c38e8580d3e6ef85cb9243a308d"
+    },
+    {
+      "file": "splash_white.jpg",
+      "role": "splash image (light background)",
+      "width": 1408,
+      "height": 736,
+      "sha256": "0ec4c2c00ae53786eb8e2e6b50dca6061f8653995dbb5b8866054d5bde547385"
+    }
+  ]
+}

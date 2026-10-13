@@ -1,0 +1,35 @@
+{
+  "version": "6.11",
+  "hitCount": 1,
+  "nextCursorMark": "cursor-epmc",
+  "resultList": {
+    "result": [
+      {
+        "id": "36384282",
+        "source": "MED",
+        "doi": "10.1021/acs.accounts.2c00592",
+        "title": "Atomic-Scale Evidence of Catalyst Evolution",
+        "abstractText": "Knowing how nanomaterials nucleate.",
+        "authorString": "Zhao X, Sun S.",
+        "authorList": {
+          "author": [
+            {"fullName": "Zhao X", "lastName": "Zhao", "firstName": "Xue"},
+            {"fullName": "Sun S", "lastName": "Sun", "firstName": "Sida"}
+          ]
+        },
+        "journalInfo": {"journal": {"title": "Accounts of chemical research", "issn": "0001-4842"}},
+        "pubYear": "2022",
+        "pubType": "journal article",
+        "isOpenAccess": "N",
+        "citedByCount": 20,
+        "firstPublicationDate": "2022-11-17",
+        "language": "eng",
+        "fullTextUrlList": {
+          "fullTextUrl": [
+            {"documentStyle": "doi", "availabilityCode": "S", "url": "https://doi.org/10.1021/acs.accounts.2c00592"}
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,125 @@
+# SPDX-FileCopyrightText: 2026 Artem Kosianchuk
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: CI
+
+on:
+  push:
+    branches: [CatFinder]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          cd backend
+          pip install -e ".[dev]"
+      - name: Gates
+        run: |
+          cd backend
+          black --check catfinder tests scripts
+          ruff check catfinder tests scripts
+          mypy catfinder
+          pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "22"
+      - name: Install
+        run: cd frontend && npm ci
+      - name: Gates
+        run: |
+          cd frontend
+          npm run lint
+          npm run typecheck
+          npm run test
+          npm run build
+          npm run gen:types:check
+
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: "1.99.0"
+          components: rustfmt, clippy
+      - name: Provision sidecar stubs (compile-time only)
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries backend/dist/catfinder-backend/_internal backend/dist/catfinder-backend/data
+          printf 'compile-time placeholder\n' > src-tauri/binaries/catfinder-backend-x86_64-pc-windows-msvc.exe
+      - name: Gates
+        shell: bash
+        run: |
+          cd src-tauri
+          cargo fmt --check
+          cargo clippy -- -D warnings
+          cargo test
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "22"
+      - name: Install backend runtime
+        run: cd backend && pip install -e .
+      - name: Install frontend
+        run: cd frontend && npm ci
+      - name: Install Playwright
+        run: cd frontend && npx playwright install --with-deps chromium
+      - name: E2E + accessibility (isolated per spec)
+        env:
+          CATFINDER_PYTHON: python
+        run: |
+          cd frontend
+          # Each spec runs in its own Playwright invocation so e2e/serve.sh starts
+          # a fresh backend + runtime dir per spec (no cross-test state leakage).
+          npx playwright test e2e/a11y.spec.ts
+          npx playwright test e2e/first-run.spec.ts
+          npx playwright test e2e/full-journey.spec.ts
+
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: DCO sign-off
+        run: |
+          if git log --format=%B HEAD..origin/main | grep -qv "Signed-off-by:"; then
+            echo "missing Signed-off-by" >&2; exit 1
+          fi
+        shell: bash
+
+  compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Licence hash
+        run: |
+          test "$(wc -c < LICENSE)" -eq 35149
+          echo "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE" | sha256sum -c -
+      - name: Prohibited terminology
+        run: python3 frontend/scripts/check_terminology.py
+      - name: Secret scan
+        run: cd frontend && node scripts/check-secret-free.mjs

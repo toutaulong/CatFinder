@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Artem Kosianchuk
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "catfinder"
+version = "0.1.0"
+description = "CatFinder desktop shell"
+authors = ["Artem Kosianchuk"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+rust-version = "1.99"
+
+[build-dependencies]
+tauri-build = { version = "2.7.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.1", features = [] }
+tauri-plugin-shell = "2.4.0"
+tauri-plugin-dialog = "2.8.1"
+tauri-plugin-opener = "2.7.0"
+tauri-plugin-window-state = "2.5.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "time", "net", "sync", "rt-multi-thread", "macros"] }
+reqwest = { version = "0.12", features = ["json"] }
+dirs = "5"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_System_Power", "Win32_Foundation"] }
