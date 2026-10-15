@@ -112,6 +112,11 @@ class RunResponse(_SnakeModel):
     counters: RunCounters
 
 
+class RunListResponse(_SnakeModel):
+    items: list[RunResponse]
+    meta: PageMeta
+
+
 class LogEntry(_SnakeModel):
     level: str
     message: str

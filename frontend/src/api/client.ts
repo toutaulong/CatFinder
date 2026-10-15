@@ -94,6 +94,8 @@ export const api = {
     }),
   startRun: (taskId: number) =>
     request<Schemas["RunResponse"]>(`/tasks/${taskId}/runs`, { method: "POST" }),
+  listRuns: (taskId: number) =>
+    request<Schemas["RunListResponse"]>(`/tasks/${taskId}/runs`),
   getRun: (runId: number) => request<Schemas["RunResponse"]>(`/runs/${runId}`),
   getSnapshot: (runId: number) => request<Schemas["RunSnapshot"]>(`/runs/${runId}/snapshot`),
   pauseRun: (runId: number) =>

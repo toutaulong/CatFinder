@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api } from "./api/client";
+import { api, type Schemas } from "./api/client";
 import { Header } from "./components/Header";
 import { Button, Card, Spinner } from "./components/ui";
 import { initRuntime, isReady } from "./runtime";
@@ -36,7 +36,7 @@ const NAV: { key: Screen; label: string }[] = [
 ];
 
 const BUILD: BuildInfo = {
-  version: "0.1.0",
+  version: "0.1.1",
   build: "Development build",
   commit: "Not available",
   api_version: "1",
@@ -258,15 +258,61 @@ function RunControl({
   runId: number | null;
   onRun: (id: number) => void;
 }) {
+  const [resumable, setResumable] = useState<Schemas["RunResponse"] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listRuns(taskId)
+      .then((d) => {
+        if (!active) return;
+        const run = d.items.find((r) =>
+          ["paused", "cancelled", "crashed"].includes(r.status),
+        );
+        setResumable(run ?? null);
+      })
+      .catch(() => {
+        if (active) setResumable(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [taskId, runId]);
+
+  function start() {
+    void api.startRun(taskId).then((r) => onRun(r.id));
+  }
+
+  function resume(id: number) {
+    void api.resumeRun(id).then((r) => onRun(r.id));
+  }
+
+  if (runId !== null) {
+    return <div className="flex items-center gap-2 text-sm">Watching run #{runId}</div>;
+  }
+
   return (
     <div className="flex items-center gap-2 text-sm">
-      <button
-        className="rounded bg-brand px-3 py-1.5 text-white"
-        onClick={() => void api.startRun(taskId).then((r) => onRun(r.id))}
-      >
-        Start run
-      </button>
-      {runId !== null ? <span>Watching run #{runId}</span> : null}
+      {resumable ? (
+        <>
+          <button
+            className="rounded bg-brand px-3 py-1.5 text-white"
+            onClick={() => resume(resumable.id)}
+          >
+            Resume run #{resumable.id}
+          </button>
+          <button
+            className="rounded border border-functional-gold px-3 py-1.5 text-body"
+            onClick={start}
+          >
+            Start new run
+          </button>
+        </>
+      ) : (
+        <button className="rounded bg-brand px-3 py-1.5 text-white" onClick={start}>
+          Start run
+        </button>
+      )}
     </div>
   );
 }

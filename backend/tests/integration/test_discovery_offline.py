@@ -43,13 +43,24 @@ def _group() -> KeywordGroup:
     )
 
 
+def _openalex_group() -> KeywordGroup:
+    return KeywordGroup(
+        operator="and",
+        field="title_abstract",
+        terms=["carbon diffusion"],
+        year_from=2020,
+        year_to=2022,
+        oa_only=True,
+    )
+
+
 # --- per-source translation echo ---
 
 
 def test_translation_echo_openalex() -> None:
-    assert translate(_group(), "openalex").rendered == (
-        'works where (((title has "carbon diffusion" or abstract has "carbon diffusion") '
-        "and year >= (2020) and year <= (2022) and open access is (true)))"
+    assert translate(_openalex_group(), "openalex").rendered == (
+        'title_and_abstract.search:"carbon diffusion",'
+        "publication_year:2020-2022,open_access.is_oa:true"
     )
 
 
@@ -129,9 +140,15 @@ def test_merge_by_doi_with_provenance() -> None:
 
 @respx.mock
 async def test_openalex_pagination_and_parse() -> None:
+    captured: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["filter"] = request.url.params.get("filter", "")
+        return httpx.Response(200, json=load("openalex_page1.json"))
+
     respx.get("https://api.openalex.org/").mock(
         side_effect=[
-            httpx.Response(200, json=load("openalex_page1.json")),
+            handler,
             httpx.Response(200, json=load("openalex_page2.json")),
         ]
     )
@@ -143,6 +160,9 @@ async def test_openalex_pagination_and_parse() -> None:
     assert first.doi == "10.1000/example1"
     assert first.oa_status == OaStatus.DIAMOND  # diamond preserved, not mapped to gold
     assert first.first_author_surname == "Smith"
+    assert first.pdf_url_used == "https://example.com/1.pdf"
+    # Regression guard: OpenAlex is queried via the REST ``filter`` param, not OQL.
+    assert captured["filter"] == "default.search:carbon"
 
 
 # --- Crossref cursor paging, User-Agent mailto and DOI recovery ---

@@ -4,6 +4,19 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.1 — smoke-test fixes
+
+- Fix OpenAlex discovery: the source was silently returning zero results because
+  the `oql` query parameter is not accepted by the OpenAlex REST API; queries are
+  now translated to the supported `filter` parameter.
+- Fix fresh-scan truncation: the resume watermark lookback no longer stops a
+  first scan after ~14 days of recent publications.
+- Apply the task's configured scoring weights (previously scoring always used
+  the default weights and ignored the "ignore this factor" settings).
+- Allow re-adding and restoring cleared discovery/retrieval sources.
+- Surface a "Resume run" action for paused/cancelled/crashed runs.
+- Capture OpenAlex best-OA PDF links as a retrieval hint.
+
 ## 0.1.0 — initial release
 
 - Desktop shell (Tauri) launching a bundled PyInstaller backend sidecar.

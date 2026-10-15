@@ -24,15 +24,6 @@ DISCOVERY_SOURCES: tuple[str, ...] = ("openalex", "crossref", "core", "europepmc
 # Field scope -> per-source prefix. ``None`` means the source cannot express the
 # scope; the term is then rendered unscoped and the loss is recorded in ``degraded``.
 _FIELD_MAP: dict[str, dict[str, str | None]] = {
-    "openalex": {
-        "title": "title has",
-        "abstract": "abstract has",
-        "title_abstract": "title/abstract has",
-        "full_text": "full text has",
-        "author": "byline has",
-        "journal": None,
-        "doi": None,
-    },
     "core": {
         "title": "title:",
         "abstract": "abstract:",
@@ -76,7 +67,6 @@ class _SourceSyntax:
 
 
 _SYNTAX: dict[str, _SourceSyntax] = {
-    "openalex": _SourceSyntax(_FIELD_MAP["openalex"], True, False, "and", "or", "not"),
     "core": _SourceSyntax(_FIELD_MAP["core"], True, True, "AND", "OR", "NOT"),
     "doaj": _SourceSyntax(_FIELD_MAP["doaj"], True, False, "AND", "OR", "NOT"),
     "europepmc": _SourceSyntax(_FIELD_MAP["europepmc"], True, False, "AND", "OR", "NOT"),
@@ -160,6 +150,8 @@ def translate(group: KeywordGroup, source: str) -> SourceQuery:
         raise ValueError(f"unknown discovery source: {source}")
     if source == "crossref":
         return _translate_crossref(group)
+    if source == "openalex":
+        return _translate_openalex(group)
     return _translate_boolean(group, source)
 
 
@@ -248,9 +240,7 @@ def _translate_boolean(group: KeywordGroup, source: str) -> SourceQuery:
         else:
             clauses.append(year)
     if group.oa_only:
-        if source == "openalex":
-            clauses.append("open access is (true)")
-        elif source == "europepmc":
+        if source == "europepmc":
             clauses.append("OPEN_ACCESS:Y")
         elif source == "core":
             degraded.append("OA-only unsupported by source")
@@ -264,9 +254,6 @@ def _translate_boolean(group: KeywordGroup, source: str) -> SourceQuery:
     else:
         joiner = f" {syntax.and_op} "
         rendered = "(" + joiner.join(clauses) + ")"
-
-    if source == "openalex":
-        rendered = f"works where ({rendered})" if rendered else "works where (true)"
 
     return SourceQuery(source=source, rendered=rendered, degraded=degraded)
 
@@ -307,3 +294,103 @@ def _translate_crossref(group: KeywordGroup) -> SourceQuery:
         degraded=degraded,
         filters=filters,
     )
+
+
+# OpenAlex is rendered through the REST ``filter`` parameter (not OQL): a
+# comma-separated list of ``attribute:value`` pairs where ``,`` is AND, ``|`` is
+# OR within a single attribute, and ``!`` negates. Search attributes end in
+# ``.search``; unsupported field scopes degrade to ``default.search``.
+_OPENALEX_SEARCH_FIELDS: dict[str, str | None] = {
+    "title": "title.search",
+    "abstract": "abstract.search",
+    "title_abstract": "title_and_abstract.search",
+    "full_text": "fulltext.search",
+    "author": "raw_author_name.search",
+    "journal": None,
+    "doi": None,
+}
+
+_UNSCOPED_PREFIX = "default.search"
+
+
+def _openalex_quote(value: str) -> str:
+    value = " ".join(value.split())
+    if " " in value:
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return value
+
+
+def _openalex_clause(term: str, field: str | None, degraded: list[str]) -> str:
+    value = _openalex_quote(term)
+    prefix = _UNSCOPED_PREFIX
+    if field is not None:
+        mapped = _OPENALEX_SEARCH_FIELDS.get(field)
+        if mapped is None:
+            degraded.append(f"field scope {field!r} unsupported; rendered unscoped")
+        else:
+            prefix = mapped
+    return f"{prefix}:{value}"
+
+
+def _openalex_merge_or(clauses: list[str], degraded: list[str]) -> list[str]:
+    """Combine OR clauses; same-prefix clauses collapse to ``prefix:a|b``."""
+    if len(clauses) <= 1:
+        return clauses
+    grouped: dict[str, list[str]] = {}
+    order: list[str] = []
+    for clause in clauses:
+        prefix, sep, value = clause.partition(":")
+        if not sep:
+            continue
+        if prefix not in grouped:
+            grouped[prefix] = []
+            order.append(prefix)
+        grouped[prefix].append(value)
+    if len(order) == 1:
+        return [f"{order[0]}:{'|'.join(grouped[order[0]])}"]
+    degraded.append("OR across different fields unsupported; collapsed to default.search")
+    values = [value for prefix in order for value in grouped[prefix]]
+    return [f"{_UNSCOPED_PREFIX}:{'|'.join(values)}"]
+
+
+def _render_openalex_group(node: KeywordGroup, degraded: list[str]) -> list[str]:
+    """Render a keyword group into OpenAlex filter clauses (comma joins AND)."""
+    if node.negated:
+        degraded.append("NOT unsupported by OpenAlex filter; rendered positive")
+    clauses: list[str] = []
+    if node.terms:
+        own = [_openalex_clause(term, node.field, degraded) for term in node.terms]
+        clauses.extend(_openalex_merge_or(own, degraded) if node.operator == "or" else own)
+    child_clauses: list[str] = []
+    for child in node.children:
+        child_clauses.extend(_render_openalex_group(child, degraded))
+    if child_clauses:
+        if node.operator == "or":
+            clauses = _openalex_merge_or(clauses + child_clauses, degraded)
+        else:
+            clauses.extend(child_clauses)
+    return clauses
+
+
+def _openalex_year_clause(year_from: int | None, year_to: int | None) -> str | None:
+    if year_from is not None and year_to is not None:
+        if year_from == year_to:
+            return f"publication_year:{year_from}"
+        return f"publication_year:{year_from}-{year_to}"
+    if year_from is not None:
+        return f"publication_year:>{year_from - 1}"
+    if year_to is not None:
+        return f"publication_year:<{year_to + 1}"
+    return None
+
+
+def _translate_openalex(group: KeywordGroup) -> SourceQuery:
+    degraded: list[str] = []
+    clauses = _render_openalex_group(group, degraded)
+    if group.year_from is not None or group.year_to is not None:
+        year = _openalex_year_clause(group.year_from, group.year_to)
+        if year:
+            clauses.append(year)
+    if group.oa_only:
+        clauses.append("open_access.is_oa:true")
+    return SourceQuery(source="openalex", rendered=",".join(clauses), degraded=degraded)

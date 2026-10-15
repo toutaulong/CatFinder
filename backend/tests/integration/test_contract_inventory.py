@@ -72,7 +72,7 @@ EXPECTED_ROUTES = {
     "/sources/status": {"GET"},
     "/tasks": {"GET", "POST"},
     "/tasks/{task_id}": {"GET", "PATCH"},
-    "/tasks/{task_id}/runs": {"POST"},
+    "/tasks/{task_id}/runs": {"GET", "POST"},
 }
 
 EXPECTED_SCHEMAS = {
@@ -105,6 +105,7 @@ EXPECTED_SCHEMAS = {
     "ReviewResponse",
     "RunCounters",
     "RunFinishedEvent",
+    "RunListResponse",
     "RunProgressEvent",
     "RunResponse",
     "RunSnapshot",

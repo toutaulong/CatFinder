@@ -54,6 +54,24 @@ def test_start_run_and_lifecycle(client) -> None:
     assert snapshot.json()["last_seq"] >= 1
 
 
+def test_list_runs(client) -> None:
+    task = _create_task(client)
+    empty = client.get(f"/tasks/{task['id']}/runs", headers=auth_headers(client))
+    assert empty.status_code == 200
+    assert empty.json()["items"] == []
+    assert empty.json()["meta"]["total_items"] == 0
+
+    run_id = client.post(f"/tasks/{task['id']}/runs", headers=auth_headers(client)).json()["id"]
+
+    listing = client.get(f"/tasks/{task['id']}/runs", headers=auth_headers(client))
+    assert listing.status_code == 200
+    items = listing.json()["items"]
+    assert [item["id"] for item in items] == [run_id]
+    assert items[0]["task_id"] == task["id"]
+
+    assert client.get("/tasks/999999/runs", headers=auth_headers(client)).status_code == 404
+
+
 def test_resume_finished_run_conflicts(client) -> None:
     task = _create_task(client)
     run_id = client.post(f"/tasks/{task['id']}/runs", headers=auth_headers(client)).json()["id"]

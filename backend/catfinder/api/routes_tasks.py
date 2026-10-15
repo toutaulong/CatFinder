@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from catfinder.api.contracts import (
     PageMeta,
+    RunListResponse,
     RunResponse,
     TaskConfigSnapshot,
     TaskCreate,
@@ -165,6 +166,20 @@ async def start_run(task_id: int, request: Request) -> RunResponse:
         if run is None:
             raise NotFoundError(f"run {run_id}")
         return run_to_response(run)
+
+
+@router.get("/{task_id}/runs", response_model=RunListResponse, operation_id="listRuns")
+async def list_runs(task_id: int, session: SessionDep) -> RunListResponse:
+    task = await session.get(Task, task_id)
+    if task is None:
+        raise NotFoundError(f"task {task_id}")
+    runs = list(
+        await session.scalars(
+            select(TaskRun).where(TaskRun.task_id == task_id).order_by(TaskRun.id.desc())
+        )
+    )
+    items = [run_to_response(run) for run in runs]
+    return RunListResponse(items=items, meta=_meta(1, len(items), len(items)))
 
 
 def _meta(page: int, page_size: int, total: int) -> PageMeta:

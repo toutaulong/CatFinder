@@ -17,6 +17,10 @@
         "license": "cc-by",
         "version": "publishedVersion"
       },
+      "best_oa_location": {
+        "landing_page_url": "https://example.com/1",
+        "pdf_url": "https://example.com/1.pdf"
+      },
       "open_access": {"is_oa": true, "oa_status": "diamond", "oa_url": "https://example.com/1.pdf"},
       "authorships": [
         {"author_position": "first", "author": {"display_name": "Alice Smith"}},

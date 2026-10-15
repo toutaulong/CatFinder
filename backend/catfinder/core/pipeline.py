@@ -21,7 +21,7 @@ from catfinder.core.event_broker import EventBroker
 from catfinder.core.limits import DISK_FLOOR_BYTES
 from catfinder.core.ratelimit import RateLimiter
 from catfinder.core.runs import RunManager, RunState
-from catfinder.core.scoring import SCORING_VERSION, score_article
+from catfinder.core.scoring import SCORING_VERSION, ScoringWeights, score_article
 from catfinder.core.stages import STAGE_ORDER, Stage
 from catfinder.db.ddl import migrate
 from catfinder.db.models import Article, MatchLog, SearchProgress, TaskRun, utc_now
@@ -410,6 +410,9 @@ class Pipeline:
 
         known_streak = progress.counter if progress else 0
         watermark = progress.watermark if progress else None
+        # The lookback stop applies only past the boundary of a *previous* scan
+        # (resume). A fresh scan has no prior watermark and must not be truncated.
+        prior_watermark = watermark
         newest_seen = progress.newest_seen if progress else None
         oldest_seen = progress.oldest_seen if progress else None
         stop_reason: str | None = None
@@ -432,7 +435,7 @@ class Pipeline:
                         if watermark is None or record.publication_date > watermark:
                             watermark = record.publication_date
                 stop, reason = should_stop(
-                    known_streak, watermark, record.publication_date, precision
+                    known_streak, prior_watermark, record.publication_date, precision
                 )
                 if stop:
                     stop_reason = reason
@@ -750,6 +753,16 @@ class Pipeline:
         )
 
     async def _scoring(self, run_id: int) -> None:
+        task = self._cfg.task
+        # Apply the task's configured weights (None = "ignore this factor"). When
+        # every factor is ignored the spec §6 default weights are used instead.
+        weights = None
+        if any(w is not None for w in (task.weight_age, task.weight_metric, task.weight_citations)):
+            weights = ScoringWeights(
+                age=task.weight_age,
+                citations=task.weight_citations,
+                metric=task.weight_metric,
+            )
         query = select(Article).where(Article.task_id == self._task_id)
         if self._target_article_ids is not None:
             query = query.where(Article.id.in_(self._target_article_ids))
@@ -763,6 +776,7 @@ class Pipeline:
                     citation_count=article.citation_count,
                     metric_value=article.impact_metric_value,
                     metric_type=article.impact_metric_type or "openalex_2yr_mean_citedness",
+                    weights=weights,
                 )
                 article.score = result.score
                 article.age_factor = result.age_factor

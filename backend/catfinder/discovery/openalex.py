@@ -88,7 +88,7 @@ class OpenAlexSource:
         cursor: str | None = "*"
         while True:
             params: dict[str, str] = {
-                "oql": query.rendered,
+                "filter": query.rendered,
                 "per_page": "100",
                 "sort": "publication_date:desc",
             }
@@ -129,6 +129,7 @@ class OpenAlexSource:
         first_author_surname = _surname(first_name) if first_name else None
 
         location = work.get("primary_location") or {}
+        best_oa = work.get("best_oa_location") or {}
         source_info = location.get("source") or {}
 
         oa_status = _OA_STATUS_MAP.get(
@@ -160,6 +161,7 @@ class OpenAlexSource:
             is_oa=work.get("open_access", {}).get("is_oa"),
             version_type=version_type,
             is_retracted=work.get("is_retracted"),
-            landing_page_url=location.get("landing_page_url"),
+            landing_page_url=location.get("landing_page_url") or best_oa.get("landing_page_url"),
+            pdf_url_used=best_oa.get("pdf_url") or location.get("pdf_url"),
             provenance={"openalex_id": source_id},
         )

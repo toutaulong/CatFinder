@@ -133,11 +133,23 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-sm">Discovery source order (drag to reorder)</span>
-            <ReorderableList items={discovery} onChange={setDiscovery} label="Discovery sources" />
+            <ReorderableList
+              items={discovery}
+              onChange={setDiscovery}
+              label="Discovery sources"
+              defaults={DISCOVERY_DEFAULT}
+              available={DISCOVERY_DEFAULT}
+            />
           </div>
           <div>
             <span className="text-sm">Retrieval source order (drag to reorder)</span>
-            <ReorderableList items={retrieval} onChange={setRetrieval} label="Retrieval sources" />
+            <ReorderableList
+              items={retrieval}
+              onChange={setRetrieval}
+              label="Retrieval sources"
+              defaults={RETRIEVAL_DEFAULT}
+              available={RETRIEVAL_DEFAULT}
+            />
           </div>
         </div>
 
@@ -283,12 +295,17 @@ function ReorderableList({
   items,
   onChange,
   label,
+  defaults = [],
+  available = [],
 }: {
   items: string[];
   onChange: (items: string[]) => void;
   label: string;
+  defaults?: string[];
+  available?: string[];
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [addValue, setAddValue] = useState("");
 
   function move(index: number, delta: number) {
     const target = index + delta;
@@ -347,18 +364,59 @@ function ReorderableList({
           </li>
         ))}
       </ul>
-      {items.length > 0 ? (
-        <button
-          type="button"
-          className="mt-1 text-xs text-gold-text underline"
-          onClick={() => onChange([])}
-          aria-label={`Clear ${label}`}
-        >
-          Clear all
-        </button>
-      ) : (
-        <p className="mt-1 text-xs text-gold-text">No sources selected.</p>
-      )}
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        {available.filter((s) => !items.includes(s)).length > 0 ? (
+          <>
+            <select
+              className="rounded border border-functional-gold bg-panel px-2 py-1 text-xs"
+              value={addValue}
+              onChange={(e) => setAddValue(e.target.value)}
+              aria-label={`Add ${label}`}
+            >
+              <option value="">Add source…</option>
+              {available.filter((s) => !items.includes(s)).map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="rounded border border-functional-gold px-2 py-1 text-xs text-body"
+              onClick={() => {
+                if (addValue && !items.includes(addValue)) {
+                  onChange([...items, addValue]);
+                  setAddValue("");
+                }
+              }}
+              disabled={!addValue}
+            >
+              Add
+            </button>
+          </>
+        ) : null}
+        {defaults.length > 0 ? (
+          <button
+            type="button"
+            className="text-xs text-gold-text underline"
+            onClick={() => onChange([...defaults])}
+          >
+            Restore defaults
+          </button>
+        ) : null}
+        {items.length > 0 ? (
+          <button
+            type="button"
+            className="text-xs text-gold-text underline"
+            onClick={() => onChange([])}
+            aria-label={`Clear ${label}`}
+          >
+            Clear all
+          </button>
+        ) : (
+          <span className="text-xs text-gold-text">No sources selected.</span>
+        )}
+      </div>
     </div>
   );
 }
