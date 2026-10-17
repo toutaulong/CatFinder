@@ -18,6 +18,7 @@ ROUTES = [
     ("POST", "/datasets/name/export"),
     ("POST", "/datasets/name/verify"),
     ("GET", "/diagnostics"),
+    ("GET", "/diagnostics/text"),
     ("GET", "/exports/name"),
     ("GET", "/health"),
     ("POST", "/network/self-test"),

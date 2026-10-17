@@ -27,6 +27,10 @@ def test_token_not_leaked_in_responses(client, runtime) -> None:
     assert diagnostics.status_code == 200
     assert token.encode() not in diagnostics.content
 
+    diag_text = client.get("/diagnostics/text", headers=auth_headers(client))
+    assert diag_text.status_code == 200
+    assert token not in diag_text.text
+
 
 def test_settings_redacts_credentials(client) -> None:
     settings = client.get("/settings", headers=auth_headers(client)).json()

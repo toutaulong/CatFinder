@@ -24,6 +24,8 @@ export function SettingsPage(_props: SettingsPageProps) {
   const [presets, setPresets] = useState<Schemas["PresetResponse"][]>([]);
   const [newPresetName, setNewPresetName] = useState("");
   const [importResult, setImportResult] = useState<string | null>(null);
+  const [logText, setLogText] = useState<string | null>(null);
+  const [logLoading, setLogLoading] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -166,6 +168,18 @@ export function SettingsPage(_props: SettingsPageProps) {
       await download("/diagnostics", "diagnostics.zip");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
+  async function loadDiagnosticsLog() {
+    setError(null);
+    setLogLoading(true);
+    try {
+      setLogText(await api.getDiagnosticsText());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setLogLoading(false);
     }
   }
 
@@ -382,6 +396,16 @@ export function SettingsPage(_props: SettingsPageProps) {
         <Button variant="secondary" onClick={() => void downloadDiagnostics()}>
           Download diagnostics
         </Button>
+        <div className="mt-2">
+          <Button variant="secondary" onClick={() => void loadDiagnosticsLog()}>
+            {logLoading ? "Loading…" : logText === null ? "View text log" : "Refresh text log"}
+          </Button>
+        </div>
+        {logText !== null ? (
+          <pre className="mt-3 max-h-96 overflow-auto rounded bg-panel p-3 text-xs text-body whitespace-pre-wrap">
+            {logText}
+          </pre>
+        ) : null}
       </Card>
     </div>
   );

@@ -52,6 +52,7 @@ EXPECTED_ROUTES = {
     "/datasets/{name}/export": {"POST"},
     "/datasets/{name}/verify": {"POST"},
     "/diagnostics": {"GET"},
+    "/diagnostics/text": {"GET"},
     "/exports/{name}": {"GET"},
     "/health": {"GET"},
     "/network/self-test": {"POST"},

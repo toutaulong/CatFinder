@@ -4,6 +4,15 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.3 — retrieval diagnostics + OA location fix
+
+- Prefer the best-OA (repository/PMC) landing page over the publisher location so
+  retrieval targets a downloadable copy instead of a bot-protected page.
+- Send an honest descriptive User-Agent on retrieval requests.
+- Add a plain-text diagnostics log (Settings → Diagnostics → View text log) with
+  credential states, task preset, run results, retrieval attempts and errors.
+- Log each article's retrieval outcome and failure reason.
+
 ## 0.1.2 — discovery watermark + OA retrieval fixes
 
 - Scope the discovery stop/resume watermark to a task, so a new task reusing the

@@ -643,7 +643,12 @@ class Pipeline:
             return
 
         total = len(article_ids)
-        async with pinned_client(resolve_and_validate_host, timeout=30.0) as client:
+        # Honest descriptive User-Agent (spec §4): repositories and publishers
+        # frequently serve JS/HTML or 403 to an anonymous/default client.
+        user_agent = f"CatFinder/0.1.3 (mailto:{self._cfg.user.contact_email})"
+        async with pinned_client(
+            resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
+        ) as client:
             for index, article_id in enumerate(article_ids, start=1):
                 # Cancel/pause between articles so a long per-article run stays
                 # responsive to the desktop close/cancel controls.
@@ -679,7 +684,19 @@ class Pipeline:
                         await session.rollback()
                         continue
                     status = article.download_status
+                    fail_reason = article.fail_reason
                     await session.commit()
+                    await self._emit(
+                        run_id,
+                        "log_line",
+                        {
+                            "level": "info",
+                            "message": (
+                                f"retrieval: article {article_id} -> {status}"
+                                f"{f' ({fail_reason})' if fail_reason else ''}"
+                            ),
+                        },
+                    )
 
                     # SI retrieval is best-effort and must never undo the main
                     # download committed above.

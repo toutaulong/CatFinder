@@ -161,7 +161,10 @@ class OpenAlexSource:
             is_oa=work.get("open_access", {}).get("is_oa"),
             version_type=version_type,
             is_retracted=work.get("is_retracted"),
-            landing_page_url=location.get("landing_page_url") or best_oa.get("landing_page_url"),
+            # Prefer the best-OA location (repository/PMC) over the primary
+            # (publisher) location so retrieval targets a downloadable copy
+            # instead of a bot-protected ScienceDirect/ACS landing page.
+            landing_page_url=best_oa.get("landing_page_url") or location.get("landing_page_url"),
             pdf_url_used=best_oa.get("pdf_url") or location.get("pdf_url"),
             provenance={"openalex_id": source_id},
         )

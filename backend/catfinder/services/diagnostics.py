@@ -86,6 +86,101 @@ async def build_diagnostics(
     return target
 
 
+async def build_text_summary(
+    root: Path,
+    session: AsyncSession,
+    *,
+    config: Mapping[str, object] | None = None,
+) -> str:
+    """Build a human-readable, fully-redacted diagnostic log (no secrets)."""
+    from catfinder.db.models import RunEvent, Task, TaskRun
+
+    lines: list[str] = ["CatFinder diagnostics", "=" * 21, ""]
+
+    # Credentials & email — state only, never values.
+    user = (config or {}).get("user")
+    if isinstance(user, Mapping):
+        lines.append("[Credentials & email]")
+        lines.append(f"  contact_email: {'configured' if user.get('contact_email') else 'not set'}")
+        for key, label in (
+            ("core_api_key", "core_api_key"),
+            ("openalex_api_key", "openalex_api_key"),
+            ("springer_nature_api_key", "springer_nature_api_key"),
+        ):
+            lines.append(f"  {label}: {'configured' if user.get(key) else 'not set'}")
+        lines.append("")
+
+    # Active task preset (name + key config).
+    task_cfg = (config or {}).get("task")
+    if isinstance(task_cfg, Mapping):
+        lines.append("[Task preset]")
+        for key in (
+            "profile",
+            "keyword_groups",
+            "discovery_source_order",
+            "retrieval_source_order",
+            "weight_age",
+            "weight_metric",
+            "weight_citations",
+            "delay_ms",
+            "limit_count",
+            "storage_mode",
+        ):
+            if key in task_cfg:
+                lines.append(f"  {key}: {task_cfg[key]!r}")
+        lines.append("")
+
+    runs = list(await session.scalars(select(TaskRun).order_by(TaskRun.id.desc()).limit(20)))
+    lines.append(f"[Recent runs] ({len(runs)})")
+    for run in runs:
+        task = await session.get(Task, run.task_id)
+        name = task.name if task is not None else f"task#{run.task_id}"
+        lines.append(
+            f"  run #{run.id} task={name!r} status={run.status} "
+            f"discovered={run.discovered_count} scored={run.scored_count} "
+            f"downloaded={run.downloaded_count} failed={run.failed_count}"
+            f"{f' stop={run.stop_reason}' if run.stop_reason else ''}"
+        )
+    lines.append("")
+
+    attempts = list(
+        await session.scalars(select(FetchAttempt).order_by(FetchAttempt.id.desc()).limit(200))
+    )
+    lines.append(f"[Recent retrieval attempts] ({len(attempts)}, newest first)")
+    for attempt in attempts:
+        lines.append(
+            f"  article={attempt.article_id} source={attempt.source} "
+            f"route={attempt.route_id} outcome={attempt.outcome} "
+            f"http={attempt.http_status}"
+            f"{f' reason={attempt.block_reason_code}' if attempt.block_reason_code else ''}"
+        )
+    lines.append("")
+
+    errors = list(
+        await session.scalars(
+            select(RunEvent).where(RunEvent.kind == "error").order_by(RunEvent.id.desc()).limit(50)
+        )
+    )
+    lines.append(f"[Recent errors] ({len(errors)})")
+    for event in errors:
+        payload = event.payload or {}
+        lines.append(f"  run={event.run_id} {payload.get('message') or event.kind}")
+    lines.append("")
+
+    logs_dir = root / "logs"
+    if logs_dir.is_dir():
+        for log in sorted(logs_dir.glob("*.log"))[-3:]:
+            try:
+                tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
+            except OSError:
+                continue
+            lines.append(f"[log {log.name}] (last {len(tail)} lines)")
+            lines.extend(tail)
+            lines.append("")
+
+    return "\n".join(lines)
+
+
 async def stream_diagnostics(
     root: Path,
     session: AsyncSession,

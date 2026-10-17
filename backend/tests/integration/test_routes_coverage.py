@@ -85,6 +85,14 @@ def test_get_diagnostics_streams_zip(client) -> None:
     assert resp.headers["content-type"].startswith("application/zip")
 
 
+def test_get_diagnostics_text_redacted(client) -> None:
+    resp = client.get("/diagnostics/text", headers=auth_headers(client))
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/plain")
+    assert "[Credentials & email]" in resp.text
+    assert "[Recent runs]" in resp.text
+
+
 def test_patch_task_name(client) -> None:
     task = _create_task(client, "rename-me")
     resp = client.patch(

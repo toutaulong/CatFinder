@@ -54,6 +54,16 @@ function qs(params: Record<string, string | number | undefined>): string {
   return "?" + entries.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
 }
 
+async function requestText(path: string): Promise<string> {
+  const headers = new Headers();
+  headers.set("Authorization", `Bearer ${runtimeInfo.token ?? ""}`);
+  const response = await fetch(`${BASE()}${path}`, { headers });
+  if (!response.ok) {
+    throw new ApiError(response.status, "internal_error", "Request failed");
+  }
+  return await response.text();
+}
+
 export async function download(path: string, filename: string): Promise<void> {
   const headers = new Headers();
   headers.set("Authorization", `Bearer ${runtimeInfo.token ?? ""}`);
@@ -153,6 +163,7 @@ export const api = {
       body: form,
     });
   },
+  getDiagnosticsText: () => requestText("/diagnostics/text"),
   getSettings: () => request<Schemas["SettingsResponse"]>("/settings"),
   getSourcesStatus: () => request<Schemas["SourcesStatusResponse"]>("/sources/status"),
   getRateLimits: () => request<Schemas["RateLimitsResponse"]>("/sources/rate-limits"),
