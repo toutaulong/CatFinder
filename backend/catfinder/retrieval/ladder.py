@@ -98,6 +98,21 @@ class Ladder:
                 logger.warning("source %s collect failed: %s", source.source, exc)
 
         candidates = order(dedupe(collected), source_order)
+        # A direct PDF URL captured during discovery (e.g. OpenAlex best-OA
+        # location) is tried first, ahead of every re-discovered route.
+        if article.pdf_url_used:
+            candidates.insert(
+                0,
+                Candidate(
+                    source="discovery",
+                    adapter_id="discovery",
+                    route_id="discovery_pdf_hint",
+                    role="main",
+                    url=article.pdf_url_used,
+                    format_hint="pdf",
+                    discovered_from=[{"source": "discovery"}],
+                ),
+            )
         main_stored = False
         for candidate in candidates:
             if candidate.role != FileRole.MAIN.value or main_stored:

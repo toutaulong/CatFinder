@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from catfinder.db.ddl import migrate
-from catfinder.db.models import SearchProgress
+from catfinder.db.models import SearchProgress, Task
 from catfinder.db.session import create_engine, create_sessionmaker
 from catfinder.discovery.watermark import (
     KNOWN_DOI_STREAK_LIMIT,
@@ -59,9 +59,14 @@ async def test_load_save_progress_roundtrip(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with session_factory() as session:
+        task = Task(name="t")
+        session.add(task)
+        await session.flush()
+        task_id = task.id
         await save_progress(
             session,
             SearchProgress(
+                task_id=task_id,
                 source="openalex",
                 keyword_group_hash="h1",
                 counter=3,
@@ -71,17 +76,18 @@ async def test_load_save_progress_roundtrip(
         )
 
     async with session_factory() as session:
-        row = await load_progress(session, "openalex", "h1")
+        row = await load_progress(session, task_id, "openalex", "h1")
         assert row is not None
         assert row.counter == 3
         assert row.stop_reason == "known_doi_streak"
         assert row.watermark == "2026-09-20"
 
-    # Upsert the same (source, keyword_group_hash) key.
+    # Upsert the same (task, source, keyword_group_hash) key.
     async with session_factory() as session:
         await save_progress(
             session,
             SearchProgress(
+                task_id=task_id,
                 source="openalex",
                 keyword_group_hash="h1",
                 counter=7,
@@ -91,7 +97,7 @@ async def test_load_save_progress_roundtrip(
         )
 
     async with session_factory() as session:
-        row = await load_progress(session, "openalex", "h1")
+        row = await load_progress(session, task_id, "openalex", "h1")
         assert row is not None
         assert row.counter == 7
         assert row.watermark == "2026-09-21"

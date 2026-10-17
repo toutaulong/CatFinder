@@ -306,12 +306,15 @@ class ReviewAction(Base):
 
 
 class SearchProgress(Base):
-    """Stop/resume watermark per source and keyword group (spec §11)."""
+    """Stop/resume watermark per task, source and keyword group (spec §11)."""
 
     __tablename__ = "search_progress"
-    __table_args__ = (UniqueConstraint("source", "keyword_group_hash", name="uq_search_progress"),)
+    __table_args__ = (
+        UniqueConstraint("task_id", "source", "keyword_group_hash", name="uq_search_progress"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), nullable=False)
     source: Mapped[str] = mapped_column(String(64), nullable=False)
     keyword_group_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     newest_seen: Mapped[str | None] = mapped_column(String(32))

@@ -4,6 +4,14 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.2 — discovery watermark + OA retrieval fixes
+
+- Scope the discovery stop/resume watermark to a task, so a new task reusing the
+  same keywords performs a full scan instead of inheriting a previous task's
+  watermark and only finding recent articles.
+- Try the direct OA PDF URL captured during discovery as the first retrieval
+  route (instead of discarding it).
+
 ## 0.1.1 — smoke-test fixes
 
 - Fix OpenAlex discovery: the source was silently returning zero results because

@@ -47,11 +47,12 @@ def should_stop(
 
 
 async def load_progress(
-    session: AsyncSession, source: str, group_hash: str
+    session: AsyncSession, task_id: int, source: str, group_hash: str
 ) -> SearchProgress | None:
-    """Load the persisted stop/resume row for a source and keyword group."""
+    """Load the persisted stop/resume row for a task, source and keyword group."""
     result: SearchProgress | None = await session.scalar(
         select(SearchProgress).where(
+            SearchProgress.task_id == task_id,
             SearchProgress.source == source,
             SearchProgress.keyword_group_hash == group_hash,
         )
@@ -60,9 +61,10 @@ async def load_progress(
 
 
 async def save_progress(session: AsyncSession, row: SearchProgress) -> None:
-    """Upsert the stop/resume row, preserving the ``(source, keyword_group_hash)`` key."""
+    """Upsert the stop/resume row, preserving the ``(task_id, source, keyword_group_hash)`` key."""
     existing = await session.scalar(
         select(SearchProgress).where(
+            SearchProgress.task_id == row.task_id,
             SearchProgress.source == row.source,
             SearchProgress.keyword_group_hash == row.keyword_group_hash,
         )

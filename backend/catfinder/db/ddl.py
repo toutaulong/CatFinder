@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-SCHEMA_VERSION: int = 5
+SCHEMA_VERSION: int = 6
 
 _MIGRATIONS: tuple[str, ...] = (
     "0001_init.sql",
@@ -17,6 +17,7 @@ _MIGRATIONS: tuple[str, ...] = (
     "0003_doi_task_scoped.sql",
     "0004_presets.sql",
     "0005_active_run.sql",
+    "0006_task_scoped_search_progress.sql",
 )
 
 _MIGRATIONS_DIR = Path(__file__).parent / "migrations"

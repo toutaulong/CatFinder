@@ -406,7 +406,7 @@ class Pipeline:
     ) -> list[SourceRecord]:
         group_hash = keyword_group_hash(group)
         async with self._session_factory() as session:
-            progress = await load_progress(session, source, group_hash)
+            progress = await load_progress(session, self._task_id, source, group_hash)
 
         known_streak = progress.counter if progress else 0
         watermark = progress.watermark if progress else None
@@ -451,6 +451,7 @@ class Pipeline:
             await save_progress(
                 session,
                 SearchProgress(
+                    task_id=self._task_id,
                     source=source,
                     keyword_group_hash=group_hash,
                     newest_seen=newest_seen,

@@ -36,7 +36,7 @@ const NAV: { key: Screen; label: string }[] = [
 ];
 
 const BUILD: BuildInfo = {
-  version: "0.1.1",
+  version: "0.1.2",
   build: "Development build",
   commit: "Not available",
   api_version: "1",
@@ -48,6 +48,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>("first-run");
   const [taskId, setTaskId] = useState<number | null>(null);
   const [runId, setRunId] = useState<number | null>(null);
+  const [runActive, setRunActive] = useState(false);
   const [tasks, setTasks] = useState<{ id: number; name: string }[]>([]);
   const [ready, setReady] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -91,10 +92,10 @@ export function App() {
       .finally(() => setChecking(false));
   }, [ready]);
 
-  // Report the active run id to the shell (run-start / navigation / clear).
+  // Report the active (non-terminal) run to the shell (run-start / finish).
   useEffect(() => {
-    void setActiveRun(runId);
-  }, [runId]);
+    void setActiveRun(runActive ? runId : null);
+  }, [runId, runActive]);
 
   // Replace the dev BUILD stub with the real packaged build identity.
   useEffect(() => {
@@ -170,12 +171,13 @@ export function App() {
 
         {screen === "run-monitor" ? (
           <div className="space-y-4">
-            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); }} />
+            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); setRunActive(false); }} />
             {taskId !== null ? (
               <RunControl
                 taskId={taskId}
                 runId={runId}
-                onRun={(r) => setRunId(r)}
+                runActive={runActive}
+                onRun={(r) => { setRunId(r); setRunActive(true); }}
               />
             ) : null}
             {runId !== null && taskId !== null ? (
@@ -183,7 +185,7 @@ export function App() {
                 runId={runId}
                 taskId={taskId}
                 onReview={() => setScreen("review")}
-                onFinished={() => setRunId(null)}
+                onFinished={() => setRunActive(false)}
               />
             ) : null}
           </div>
@@ -191,14 +193,14 @@ export function App() {
 
         {screen === "results" ? (
           <div className="space-y-4">
-            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); }} />
+            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); setRunActive(false); }} />
             {taskId !== null ? <ResultsPage taskId={taskId} /> : null}
           </div>
         ) : null}
 
         {screen === "review" ? (
           <div className="space-y-4">
-            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); }} />
+            <TaskPicker tasks={tasks} taskId={taskId} onChange={(id) => { setTaskId(id); setRunId(null); setRunActive(false); }} />
             {taskId !== null ? <ReviewQueuePage taskId={taskId} /> : null}
           </div>
         ) : null}
@@ -252,10 +254,12 @@ function TaskPicker({
 function RunControl({
   taskId,
   runId,
+  runActive,
   onRun,
 }: {
   taskId: number;
   runId: number | null;
+  runActive: boolean;
   onRun: (id: number) => void;
 }) {
   const [resumable, setResumable] = useState<Schemas["RunResponse"] | null>(null);
@@ -277,7 +281,7 @@ function RunControl({
     return () => {
       active = false;
     };
-  }, [taskId, runId]);
+  }, [taskId, runId, runActive]);
 
   function start() {
     void api.startRun(taskId).then((r) => onRun(r.id));
@@ -287,7 +291,7 @@ function RunControl({
     void api.resumeRun(id).then((r) => onRun(r.id));
   }
 
-  if (runId !== null) {
+  if (runId !== null && runActive) {
     return <div className="flex items-center gap-2 text-sm">Watching run #{runId}</div>;
   }
 
