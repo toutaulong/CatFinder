@@ -4,6 +4,12 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.5 — fix OpenAlex endpoint
+
+- Point OpenAlex discovery at the `/works` endpoint. It was hitting the API root
+  (which returns the directory and no results), so the primary discovery source
+  contributed nothing and OA PDF/landing URLs were never captured.
+
 ## 0.1.4 — retrieval diagnostics v2
 
 - Log a per-source candidate breakdown for each article (why each retrieval

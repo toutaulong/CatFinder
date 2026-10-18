@@ -645,7 +645,7 @@ class Pipeline:
         total = len(article_ids)
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.4 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.5 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:

@@ -165,9 +165,10 @@ async def test_openalex_pagination_and_parse() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["filter"] = request.url.params.get("filter", "")
+        captured["path"] = request.url.path
         return httpx.Response(200, json=load("openalex_page1.json"))
 
-    respx.get("https://api.openalex.org/").mock(
+    respx.get("https://api.openalex.org/works").mock(
         side_effect=[
             handler,
             httpx.Response(200, json=load("openalex_page2.json")),
@@ -182,7 +183,9 @@ async def test_openalex_pagination_and_parse() -> None:
     assert first.oa_status == OaStatus.DIAMOND  # diamond preserved, not mapped to gold
     assert first.first_author_surname == "Smith"
     assert first.pdf_url_used == "https://example.com/1.pdf"
-    # Regression guard: OpenAlex is queried via the REST ``filter`` param, not OQL.
+    # Regression guard: OpenAlex is queried via the /works endpoint (not the
+    # API root, which returns the directory and no results) and via ``filter``.
+    assert captured["path"] == "/works"
     assert captured["filter"] == "default.search:carbon"
 
 

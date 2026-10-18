@@ -157,7 +157,7 @@ async def test_pipeline_discovers_and_persists_articles(tmp_path: Path) -> None:
             discovery_source_order=["openalex"],
         ),
     )
-    respx.get("https://api.openalex.org/").mock(
+    respx.get("https://api.openalex.org/works").mock(
         return_value=httpx.Response(
             200,
             json={

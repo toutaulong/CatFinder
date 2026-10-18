@@ -21,7 +21,7 @@ from catfinder.discovery.queries import (
 )
 from catfinder.enums import OaStatus, VersionType
 
-BASE_URL = "https://api.openalex.org/"
+BASE_URL = "https://api.openalex.org/works"
 
 _OA_STATUS_MAP: dict[str, OaStatus] = {
     "gold": OaStatus.GOLD,

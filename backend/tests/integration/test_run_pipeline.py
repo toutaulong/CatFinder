@@ -49,7 +49,7 @@ def _openalex_mock() -> httpx.Response:
 
 def test_start_run_invokes_real_pipeline(client) -> None:
     with respx.mock:
-        respx.get("https://api.openalex.org/").mock(return_value=_openalex_mock())
+        respx.get("https://api.openalex.org/works").mock(return_value=_openalex_mock())
 
         task = _create_task(
             client,
@@ -86,7 +86,7 @@ def test_start_run_invokes_real_pipeline(client) -> None:
 def test_snapshot_includes_log_line_entries(client) -> None:
     """I6 regression: the snapshot must project the pipeline's log_line events."""
     with respx.mock:
-        respx.get("https://api.openalex.org/").mock(return_value=_openalex_mock())
+        respx.get("https://api.openalex.org/works").mock(return_value=_openalex_mock())
 
         task = _create_task(
             client,

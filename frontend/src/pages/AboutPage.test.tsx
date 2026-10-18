@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { AboutPage, type BuildInfo } from "./AboutPage";
 
 const BUILD: BuildInfo = {
-  version: "0.1.4",
+  version: "0.1.5",
   build: "dev",
   commit: "",
   api_version: "1",

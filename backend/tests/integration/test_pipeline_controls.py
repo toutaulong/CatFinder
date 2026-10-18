@@ -62,7 +62,7 @@ def _await_terminal(client, run_id: int) -> str:
 def test_limit_count_caps_discovery(client) -> None:
     """limit_count must stop persisting discovered articles at the requested count."""
     with respx.mock:
-        respx.get("https://api.openalex.org/").mock(
+        respx.get("https://api.openalex.org/works").mock(
             return_value=_openalex_mock(["10.1000/l1", "10.1000/l2"])
         )
         task = _create_task(
@@ -88,7 +88,9 @@ def test_limit_count_caps_discovery(client) -> None:
 def test_dataset_export_creates_dataset(client, tmp_path) -> None:
     """dataset_export=True must invoke the automatic export after finalisation."""
     with respx.mock:
-        respx.get("https://api.openalex.org/").mock(return_value=_openalex_mock(["10.1000/exp1"]))
+        respx.get("https://api.openalex.org/works").mock(
+            return_value=_openalex_mock(["10.1000/exp1"])
+        )
         task = _create_task(
             client,
             "export-task",
@@ -131,7 +133,7 @@ def test_default_retrieval_order_all_wired() -> None:
 def test_run_counters_reflect_discovery_and_scoring(client) -> None:
     """The run must expose discovered/scored counters matching real work."""
     with respx.mock:
-        respx.get("https://api.openalex.org/").mock(
+        respx.get("https://api.openalex.org/works").mock(
             return_value=_openalex_mock(["10.1000/c1", "10.1000/c2"])
         )
         task = _create_task(
