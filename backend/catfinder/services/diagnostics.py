@@ -93,7 +93,7 @@ async def build_text_summary(
     config: Mapping[str, object] | None = None,
 ) -> str:
     """Build a human-readable, fully-redacted diagnostic log (no secrets)."""
-    from catfinder.db.models import RunEvent, Task, TaskRun
+    from catfinder.db.models import RunEvent, Task, TaskConfig, TaskRun
 
     lines: list[str] = ["CatFinder diagnostics", "=" * 21, ""]
 
@@ -110,26 +110,7 @@ async def build_text_summary(
             lines.append(f"  {label}: {'configured' if user.get(key) else 'not set'}")
         lines.append("")
 
-    # Active task preset (name + key config).
-    task_cfg = (config or {}).get("task")
-    if isinstance(task_cfg, Mapping):
-        lines.append("[Task preset]")
-        for key in (
-            "profile",
-            "keyword_groups",
-            "discovery_source_order",
-            "retrieval_source_order",
-            "weight_age",
-            "weight_metric",
-            "weight_citations",
-            "delay_ms",
-            "limit_count",
-            "storage_mode",
-        ):
-            if key in task_cfg:
-                lines.append(f"  {key}: {task_cfg[key]!r}")
-        lines.append("")
-
+    # Active task preset (resolved from the DB, not the runtime defaults).
     runs = list(await session.scalars(select(TaskRun).order_by(TaskRun.id.desc()).limit(20)))
     lines.append(f"[Recent runs] ({len(runs)})")
     for run in runs:
@@ -141,6 +122,47 @@ async def build_text_summary(
             f"downloaded={run.downloaded_count} failed={run.failed_count}"
             f"{f' stop={run.stop_reason}' if run.stop_reason else ''}"
         )
+    lines.append("")
+
+    # Task preset of the most recent run (actual saved config).
+    if runs:
+        recent = runs[0]
+        task_config = await session.scalar(
+            select(TaskConfig).where(TaskConfig.task_id == recent.task_id)
+        )
+        if task_config is not None:
+            recent_task = await session.get(Task, recent.task_id)
+            lines.append(
+                f"[Task preset] (task={recent_task.name if recent_task else recent.task_id})"
+            )
+            for key in (
+                "profile",
+                "keyword_groups",
+                "discovery_source_order",
+                "retrieval_source_order",
+                "weight_age",
+                "weight_metric",
+                "weight_citations",
+                "delay_ms",
+                "limit_count",
+                "storage_mode",
+            ):
+                lines.append(f"  {key}: {getattr(task_config, key, None)!r}")
+            lines.append("")
+
+    # Recent run log lines (per-article retrieval outcomes + candidate breakdown).
+    log_events = list(
+        await session.scalars(
+            select(RunEvent)
+            .where(RunEvent.kind == "log_line")
+            .order_by(RunEvent.id.desc())
+            .limit(200)
+        )
+    )
+    lines.append(f"[Recent log lines] ({len(log_events)}, newest first)")
+    for event in log_events:
+        payload = event.payload or {}
+        lines.append(f"  {payload.get('message') or event.kind}")
     lines.append("")
 
     attempts = list(

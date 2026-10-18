@@ -52,16 +52,13 @@ class UnpaywallSource:
         for location in locations:
             if not isinstance(location, dict):
                 continue
+            # Only direct PDF URLs are actionable; landing-page locations are
+            # resolved separately by the publisher_http route (which extracts a
+            # PDF link from the page) instead of a dead url=None candidate.
             if location.get("url_for_pdf"):
                 candidates.append(
                     self._candidate(
                         article, "oa_location_pdf", location["url_for_pdf"], location, direct=True
-                    )
-                )
-            elif location.get("url"):
-                candidates.append(
-                    self._candidate(
-                        article, "oa_location_landing", location["url"], location, direct=False
                     )
                 )
         return candidates

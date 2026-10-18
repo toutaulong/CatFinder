@@ -135,6 +135,27 @@ def test_merge_by_doi_with_provenance() -> None:
     assert by_doi["10.1000/x"].provenance["year"] == "openalex"
 
 
+def test_merge_preserves_oa_pdf_and_landing() -> None:
+    openalex = SourceRecord(
+        source="openalex",
+        source_id="W1",
+        doi="10.1000/X",
+        landing_page_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC1",
+        pdf_url_used="https://dspace.mit.edu/x.pdf",
+    )
+    crossref = SourceRecord(
+        source="crossref",
+        source_id="10.1000/X",
+        doi="10.1000/X",
+        landing_page_url="https://www.sciencedirect.com/article",
+    )
+    merged = merge([openalex, crossref], SOURCE_PRECEDENCE)
+    assert len(merged) == 1
+    # The best-OA (OpenAlex) pdf/landing win over the publisher (Crossref) URL.
+    assert merged[0].pdf_url_used == "https://dspace.mit.edu/x.pdf"
+    assert merged[0].landing_page_url == "https://pmc.ncbi.nlm.nih.gov/articles/PMC1"
+
+
 # --- OpenAlex cursor pagination and parser ---
 
 

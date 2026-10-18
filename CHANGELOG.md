@@ -4,6 +4,14 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.4 — retrieval diagnostics v2
+
+- Log a per-source candidate breakdown for each article (why each retrieval
+  source yields nothing).
+- Diagnostics log now shows the actual saved task preset and recent run log lines.
+- Drop the dead Unpaywall landing route (landing pages are resolved by the
+  publisher_http route instead).
+
 ## 0.1.3 — retrieval diagnostics + OA location fix
 
 - Prefer the best-OA (repository/PMC) landing page over the publisher location so

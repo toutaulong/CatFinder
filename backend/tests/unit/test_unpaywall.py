@@ -51,18 +51,17 @@ async def test_direct_pdf_candidate() -> None:
     assert result[0].license_raw == "cc-by"
 
 
-async def test_landing_only_no_invented_pdf() -> None:
+async def test_landing_only_no_candidate() -> None:
     result = await _collect(
         {
             "is_oa": True,
             "oa_locations": [{"url": "https://example.com/landing", "version": "acceptedVersion"}],
         }
     )
-    assert len(result) == 1
-    assert result[0].route_id == "oa_location_landing"
-    assert result[0].url is None
-    assert result[0].landing_page_url == "https://example.com/landing"
-    assert result[0].version_type == "accepted"
+    # A landing-only location has no actionable PDF URL; it is resolved by the
+    # publisher_http route (which extracts a PDF link from the page), so the
+    # Unpaywall source itself emits no candidate.
+    assert result == []
 
 
 async def test_all_locations_iterated() -> None:
@@ -76,7 +75,7 @@ async def test_all_locations_iterated() -> None:
             ],
         }
     )
-    assert len(result) == 3
+    assert len(result) == 2
 
 
 async def test_404_no_candidates() -> None:

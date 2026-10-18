@@ -83,19 +83,28 @@ class Ladder:
         self._output_root = output_root
         self._sources = sources
 
-    async def retrieve(self, article: Article) -> None:
-        """Run the main ladder to completion for one article."""
+    async def retrieve(self, article: Article) -> str:
+        """Run the main ladder to completion for one article; return the candidate breakdown."""
         source_order = [source.source for source in self._sources]
         collected: list[Candidate] = []
+        counts: list[str] = []
         for source in self._sources:
             if not source.enabled():
+                counts.append(f"{source.source}=disabled")
                 continue
             try:
+                before = len(collected)
                 collected.extend(await source.collect_main(article, self._client))
+                counts.append(f"{source.source}={len(collected) - before}")
             except (httpx.RequestError, UnsafeUrlError) as exc:
                 # A transport or URL-safety failure in one source must not wedge
                 # the whole article; skip the source and let the ladder try the rest.
+                counts.append(f"{source.source}=error")
                 logger.warning("source %s collect failed: %s", source.source, exc)
+
+        hint = 1 if article.pdf_url_used else 0
+        counts.append(f"discovery_pdf_hint={hint}")
+        logger.info("article %s candidates: %s", article.id, ", ".join(counts))
 
         candidates = order(dedupe(collected), source_order)
         # A direct PDF URL captured during discovery (e.g. OpenAlex best-OA
@@ -128,6 +137,7 @@ class Ladder:
         else:
             await review_handoff.mark_main_exhausted(self._session, article)
         await self._session.flush()
+        return ", ".join(counts)
 
     async def _persist_candidate(self, article: Article, candidate: Candidate) -> FetchCandidate:
         row = FetchCandidate(

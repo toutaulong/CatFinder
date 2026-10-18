@@ -645,7 +645,7 @@ class Pipeline:
         total = len(article_ids)
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.3 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.4 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:
@@ -674,7 +674,7 @@ class Pipeline:
                     ladder = Ladder(session, client, output_root=output_root, sources=sources)
                     try:
                         async with asyncio.timeout(_ARTICLE_RETRIEVAL_TIMEOUT_S):
-                            await ladder.retrieve(article)
+                            breakdown = await ladder.retrieve(article)
                     except TimeoutError:
                         logger.warning("retrieval timed out for article %s", article_id)
                         await session.rollback()
@@ -694,6 +694,7 @@ class Pipeline:
                             "message": (
                                 f"retrieval: article {article_id} -> {status}"
                                 f"{f' ({fail_reason})' if fail_reason else ''}"
+                                f" [{breakdown}]"
                             ),
                         },
                     )

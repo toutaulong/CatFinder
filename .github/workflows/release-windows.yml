@@ -95,9 +95,9 @@ jobs:
           cp LICENSE dist/package/
           cp THIRD_PARTY_NOTICES.md dist/package/
           cd dist/package
-          7z a -tzip ../catfinder-v0.1.3-windows-x64.zip CatFinder.exe catfinder-backend.exe _internal LICENSE THIRD_PARTY_NOTICES.md > /dev/null
+          7z a -tzip ../catfinder-v0.1.4-windows-x64.zip CatFinder.exe catfinder-backend.exe _internal LICENSE THIRD_PARTY_NOTICES.md > /dev/null
           cd ../..
-          sha256sum dist/catfinder-v0.1.3-windows-x64.zip > dist/catfinder-v0.1.3-windows-x64.zip.sha256
+          sha256sum dist/catfinder-v0.1.4-windows-x64.zip > dist/catfinder-v0.1.4-windows-x64.zip.sha256
           (cd dist/package && find . -type f -print0 | sort -z | xargs -0 sha256sum) > dist/catfinder.manifest.txt
 
       - name: Packaged smoke (extracted package)
@@ -145,8 +145,8 @@ jobs:
         with:
           name: catfinder-windows-x64
           path: |
-            dist/catfinder-v0.1.3-windows-x64.zip
-            dist/catfinder-v0.1.3-windows-x64.zip.sha256
+            dist/catfinder-v0.1.4-windows-x64.zip
+            dist/catfinder-v0.1.4-windows-x64.zip.sha256
             dist/catfinder.manifest.txt
             dist/smoke-result.txt
           if-no-files-found: error
@@ -200,8 +200,8 @@ jobs:
           VERSION="$(node -p "require('./frontend/package.json').version")"
           TAG="v${VERSION}"
           gh release create "$TAG" \
-            dist/catfinder-v0.1.3-windows-x64.zip \
-            dist/catfinder-v0.1.3-windows-x64.zip.sha256 \
+            dist/catfinder-v0.1.4-windows-x64.zip \
+            dist/catfinder-v0.1.4-windows-x64.zip.sha256 \
             dist/catfinder.manifest.txt \
             --title "CatFinder $TAG" \
             --notes "Unsigned portable ZIP for Windows 10/11 x64. See README for SmartScreen guidance."
