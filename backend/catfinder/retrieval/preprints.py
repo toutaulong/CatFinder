@@ -56,7 +56,20 @@ class PreprintsSource:
         return [self._candidate("arxiv", "pdf", f"https://arxiv.org/pdf/{arxiv_id}", direct=True)]
 
     def _chemrxiv(self, doi: str) -> list[FetchCandidate]:
-        return [self._candidate("chemrxiv", "doi_pdf", f"https://doi.org/{doi}", direct=False)]
+        # Resolve the DOI (redirects to the ChemRxiv landing page) and let the
+        # ladder's HTML→PDF extraction pull out the real download link.
+        return [
+            FetchCandidate(
+                source="preprints",
+                adapter_id="chemrxiv",
+                route_id="doi_resolve",
+                role="main",
+                url=f"https://doi.org/{doi}",
+                format_hint=None,
+                version_type="preprint",
+                discovered_from=[{"source": "preprints", "adapter_id": "chemrxiv"}],
+            )
+        ]
 
     def _biorxiv(self, doi: str) -> list[FetchCandidate]:
         return [

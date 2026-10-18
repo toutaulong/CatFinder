@@ -28,7 +28,8 @@ async def test_arxiv_dispatch_and_version_pinned() -> None:
 async def test_chemrxiv_dispatch() -> None:
     result = await _collect("10.26434/chemrxiv-2021-abc")
     assert result[0].adapter_id == "chemrxiv"
-    assert result[0].route_id == "doi_pdf"
+    assert result[0].route_id == "doi_resolve"
+    assert result[0].url == "https://doi.org/10.26434/chemrxiv-2021-abc"
 
 
 async def test_biorxiv_dispatch() -> None:

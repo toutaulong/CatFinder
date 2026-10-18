@@ -4,6 +4,14 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.6 — retrieval HTML→PDF resolution
+
+- When a PDF fetch returns an HTML page (DOI resolver / JS viewer), extract the
+  real PDF link and retry.
+- Fall back to the OA landing page's citation_pdf_url when a direct PDF URL is
+  blocked or 404.
+- Resolve ChemRxiv DOIs to their landing page so the download link can be found.
+
 ## 0.1.5 — fix OpenAlex endpoint
 
 - Point OpenAlex discovery at the `/works` endpoint. It was hitting the API root

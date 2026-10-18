@@ -11,17 +11,19 @@ from pathlib import Path
 from typing import Protocol
 
 import httpx
+from bs4 import BeautifulSoup
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catfinder import logging as catlogger
 from catfinder.db.models import Article, ArticleFile, FetchAttempt, FetchCandidate, utc_now
-from catfinder.enums import DownloadStatus, FetchOutcome, FileRole
+from catfinder.enums import DownloadStatus, FailReason, FetchOutcome, FileRole
 from catfinder.retrieval import blocking, review_handoff
 from catfinder.retrieval.candidates import FetchCandidate as Candidate
 from catfinder.retrieval.candidates import dedupe, order
 from catfinder.retrieval.url_safety import (
     UnsafeUrlError,
     resolve_and_validate,
+    safe_get,
     safe_stream,
     validate_url,
 )
@@ -33,6 +35,26 @@ from catfinder.storage.writer import MAIN_MAX_BYTES, ByteCeilingError, register_
 _DOWNLOAD_TIMEOUT_S = 60.0
 
 logger = catlogger.get_logger(__name__)
+
+
+def _extract_pdf_url(html: str) -> str | None:
+    """Extract a direct PDF URL from an HTML page (DOI resolver / JS viewer)."""
+    try:
+        soup = BeautifulSoup(html, "lxml")
+    except Exception:  # noqa: BLE001
+        return None
+    meta = soup.find("meta", attrs={"name": "citation_pdf_url"})
+    if meta is not None and meta.get("content"):
+        return str(meta["content"])
+    link = soup.find("link", type="application/pdf", href=True)
+    if link is not None:
+        return str(link["href"])
+    for anchor in soup.find_all("a", href=True):
+        href = str(anchor["href"])
+        text = anchor.get_text(" ", strip=True).lower()
+        if href.lower().endswith(".pdf") and ("download" in text or "pdf" in text):
+            return href
+    return None
 
 
 class TerminalState(StrEnum):
@@ -185,9 +207,52 @@ class Ladder:
             )
             return FetchOutcome.DECLARED_BLOCKED
 
+        target = self._target_path(article)
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        tried: set[str] = set()
+        urls = [candidate.url]
+        outcome = FetchOutcome.INVALID_CONTENT
+        while urls:
+            url = urls.pop(0)
+            if url in tried:
+                continue
+            tried.add(url)
+            outcome, html = await self._try_url(article, candidate, model_candidate, url, target)
+            if outcome is FetchOutcome.SUCCESS:
+                return FetchOutcome.SUCCESS
+            # An HTML page (DOI resolver / JS viewer) usually links the real PDF.
+            if html:
+                extracted = _extract_pdf_url(html)
+                if extracted and extracted not in tried:
+                    urls.append(extracted)
+                    continue
+            # A direct-PDF 403/404 often means the landing page serves the current
+            # accessible PDF; resolve it as a fallback.
+            if (
+                outcome in (FetchOutcome.BLOCKED, FetchOutcome.NOT_FOUND)
+                and article.landing_page_url
+            ):
+                landing_pdf = await self._resolve_landing(article)
+                if landing_pdf and landing_pdf not in tried:
+                    urls.append(landing_pdf)
+                    continue
+            break
+        target.unlink(missing_ok=True)
+        return outcome
+
+    async def _try_url(
+        self,
+        article: Article,
+        candidate: Candidate,
+        model_candidate: FetchCandidate,
+        url: str,
+        target: Path,
+    ) -> tuple[FetchOutcome, str | None]:
+        """Download ``url`` to ``target``; return (outcome, html_or_None)."""
         try:
-            validate_url(candidate.url)
-            await resolve_and_validate(candidate.url)
+            validate_url(url)
+            await resolve_and_validate(url)
         except UnsafeUrlError as exc:
             await self._record_attempt(
                 article,
@@ -199,19 +264,17 @@ class Ladder:
                     block_reason=exc.message,
                 ),
             )
-            return FetchOutcome.BLOCKED
+            return FetchOutcome.BLOCKED, None
 
-        target = self._target_path(article)
-        target.parent.mkdir(parents=True, exist_ok=True)
         final_url: str | None = None
         try:
             async with safe_stream(
-                self._client, "GET", candidate.url, resolve=resolve_and_validate
+                self._client, "GET", url, resolve=resolve_and_validate
             ) as response:
                 info = blocking.classify_block(response.status_code, dict(response.headers))
                 if info.outcome is not FetchOutcome.SUCCESS:
                     await self._record_attempt(article, model_candidate, candidate, info)
-                    return info.outcome
+                    return info.outcome, None
                 final_url = str(response.url)
                 try:
                     async with asyncio.timeout(_DOWNLOAD_TIMEOUT_S):
@@ -230,7 +293,7 @@ class Ladder:
                             retryable=True,
                         ),
                     )
-                    return FetchOutcome.TIMEOUT
+                    return FetchOutcome.TIMEOUT, None
         except UnsafeUrlError as exc:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -243,7 +306,7 @@ class Ladder:
                     block_reason=exc.message,
                 ),
             )
-            return FetchOutcome.BLOCKED
+            return FetchOutcome.BLOCKED, None
         except httpx.RequestError as exc:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -257,7 +320,7 @@ class Ladder:
                     block_reason=str(exc),
                 ),
             )
-            return FetchOutcome.NETWORK_ERROR
+            return FetchOutcome.NETWORK_ERROR, None
         except ByteCeilingError:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -268,11 +331,14 @@ class Ladder:
                     outcome=FetchOutcome.INVALID_CONTENT, block_reason_code="too_large"
                 ),
             )
-            return FetchOutcome.INVALID_CONTENT
+            return FetchOutcome.INVALID_CONTENT, None
 
-        result = validate_pdf(target.read_bytes())
+        data = target.read_bytes()
+        result = validate_pdf(data)
         if not result.ok:
-            target.unlink(missing_ok=True)
+            html = None
+            if result.fail_reason == FailReason.HTML_INSTEAD_OF_PDF.value:
+                html = data.decode("utf-8", errors="replace")
             await self._record_attempt(
                 article,
                 model_candidate,
@@ -281,7 +347,7 @@ class Ladder:
                     outcome=FetchOutcome.INVALID_CONTENT, block_reason_code=result.fail_reason
                 ),
             )
-            return FetchOutcome.INVALID_CONTENT
+            return FetchOutcome.INVALID_CONTENT, html
 
         await register_blob(self._session, sha256, size_bytes=size, fmt="pdf")
         self._session.add(
@@ -291,8 +357,8 @@ class Ladder:
                 role=FileRole.MAIN.value,
                 ordinal=0,
                 source=candidate.source,
-                source_url=candidate.url,
-                final_url=final_url or candidate.url,
+                source_url=url,
+                final_url=final_url or url,
                 original_filename="article.pdf",
                 format="pdf",
                 size_bytes=size,
@@ -305,14 +371,27 @@ class Ladder:
             )
         )
         article.retrieval_source = candidate.source
-        article.pdf_url_used = candidate.url
+        article.pdf_url_used = url
         await self._record_attempt(
             article,
             model_candidate,
             candidate,
             blocking.BlockInfo(outcome=FetchOutcome.SUCCESS, http_status=200),
         )
-        return FetchOutcome.SUCCESS
+        return FetchOutcome.SUCCESS, None
+
+    async def _resolve_landing(self, article: Article) -> str | None:
+        """Fetch the OA landing page and return its direct PDF link (if any)."""
+        landing = article.landing_page_url
+        if not landing:
+            return None
+        try:
+            response = await safe_get(self._client, landing, resolve=resolve_and_validate)
+        except (UnsafeUrlError, httpx.RequestError):
+            return None
+        if response.status_code != 200:
+            return None
+        return _extract_pdf_url(response.text)
 
     async def _record_attempt(
         self,
