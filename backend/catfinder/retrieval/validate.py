@@ -41,6 +41,35 @@ def classify_response(status: int | None, content_type: str | None = None) -> Fe
     return FetchOutcome.INVALID_CONTENT
 
 
+# Cloudflare / generic bot-challenge signals. ``cf-ray`` alone appears on every
+# Cloudflare-fronted response (including legitimate PDFs), so only the explicit
+# challenge markers are used.
+_BOT_CHALLENGE_BODY_MARKERS = (
+    "challenges.cloudflare.com",
+    "cf-chl",
+    "just a moment",
+    "checking your browser",
+    "enable javascript and cookies to continue",
+    "attention required",
+    "captcha",
+)
+
+
+def looks_like_bot_challenge(headers: dict[str, str] | None, body_hint: str | None) -> bool:
+    """Detect a Cloudflare/generic bot challenge from headers or a body prefix."""
+    if headers:
+        lowered = {key.lower(): value for key, value in headers.items()}
+        if "challenge" in lowered.get("cf-mitigated", "").lower():
+            return True
+        if "chlray" in lowered.get("server-timing", "").lower():
+            return True
+    if body_hint:
+        text = body_hint.lower()
+        if any(marker in text for marker in _BOT_CHALLENGE_BODY_MARKERS):
+            return True
+    return False
+
+
 def _looks_like_html(data: bytes) -> bool:
     head = data[:512].lstrip().lower()
     return head.startswith(b"<!doctype") or head.startswith(b"<html") or head.startswith(b"<")

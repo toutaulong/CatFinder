@@ -58,6 +58,20 @@ async def mark_main_exhausted(session: AsyncSession, article: Article) -> Review
     )
 
 
+async def mark_bot_blocked(session: AsyncSession, article: Article) -> ReviewAction:
+    """Terminal case 5: every route was stopped by a publisher bot challenge."""
+    article.download_status = DownloadStatus.BLOCKED.value
+    article.fail_reason = FailReason.CHALLENGE_PAGE.value
+    return await enqueue(
+        session,
+        article,
+        next_action=(
+            "Every automated route returned a publisher bot challenge "
+            "(Cloudflare/CAPTCHA). Retrieve the PDF manually."
+        ),
+    )
+
+
 async def mark_si_unresolved(session: AsyncSession, article: Article) -> ReviewAction:
     """Terminal case 2: main succeeded but advertised SI could not be fetched."""
     article.si_status = SiStatus.UNAVAILABLE.value

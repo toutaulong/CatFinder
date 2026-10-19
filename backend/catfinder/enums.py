@@ -14,6 +14,7 @@ class DownloadStatus(StrEnum):
     FAILED = "failed"
     SKIPPED = "skipped"
     DUPLICATE = "duplicate"
+    BLOCKED = "blocked"
 
 
 class SiStatus(StrEnum):

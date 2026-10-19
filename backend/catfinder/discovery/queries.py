@@ -86,6 +86,7 @@ class KeywordGroup(BaseModel):
     year_from: int | None = None
     year_to: int | None = None
     oa_only: bool = False
+    work_types: list[str] | None = None
 
 
 def keyword_group_hash(group: KeywordGroup) -> str:
@@ -246,6 +247,8 @@ def _translate_boolean(group: KeywordGroup, source: str) -> SourceQuery:
             degraded.append("OA-only unsupported by source")
         elif source == "doaj":
             degraded.append("OA-only is a source-level no-op (DOAJ indexes OA journals)")
+    if group.work_types:
+        degraded.append("work-type filter unsupported by source")
 
     if not clauses:
         rendered = ""
@@ -287,6 +290,8 @@ def _translate_crossref(group: KeywordGroup) -> SourceQuery:
         filters["filter"] = ",".join(date_filters)
     if group.oa_only:
         degraded.append("OA-only unsupported by Crossref")
+    if group.work_types:
+        degraded.append("work-type filter unsupported by Crossref")
 
     return SourceQuery(
         source="crossref",
@@ -393,4 +398,6 @@ def _translate_openalex(group: KeywordGroup) -> SourceQuery:
             clauses.append(year)
     if group.oa_only:
         clauses.append("open_access.is_oa:true")
+    if group.work_types:
+        clauses.append("type:" + "|".join(group.work_types))
     return SourceQuery(source="openalex", rendered=",".join(clauses), degraded=degraded)

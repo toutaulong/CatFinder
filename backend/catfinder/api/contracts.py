@@ -99,6 +99,7 @@ class RunCounters(_SnakeModel):
     scored: int = 0
     downloaded: int = 0
     failed: int = 0
+    blocked: int = 0
 
 
 class RunResponse(_SnakeModel):

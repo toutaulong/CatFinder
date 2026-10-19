@@ -42,6 +42,7 @@ _COUNTER_COLUMNS = {
     "scored": "scored_count",
     "downloaded": "downloaded_count",
     "failed": "failed_count",
+    "blocked": "blocked_count",
 }
 
 

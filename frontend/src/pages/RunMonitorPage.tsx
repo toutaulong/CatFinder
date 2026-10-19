@@ -16,7 +16,13 @@ export interface RunMonitorPageProps {
   onFinished?: () => void;
 }
 
-type Counters = { discovered: number; scored: number; downloaded: number; failed: number };
+type Counters = {
+  discovered: number;
+  scored: number;
+  downloaded: number;
+  failed: number;
+  blocked: number;
+};
 type SourceStatus = { source_id: string; state: string; message?: string | null };
 
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -33,6 +39,7 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
     scored: 0,
     downloaded: 0,
     failed: 0,
+    blocked: 0,
   });
   const [stages, setStages] = useState<string[]>([]);
   const [logLines, setLogLines] = useState<string[]>([]);
@@ -187,11 +194,12 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
         ))}
       </div>
 
-      <dl className="mb-3 grid grid-cols-5 gap-2 text-sm">
+      <dl className="mb-3 grid grid-cols-6 gap-2 text-sm">
         <div><dt className="text-gold-text">Discovered</dt><dd>{counters.discovered}</dd></div>
         <div><dt className="text-gold-text">Scored</dt><dd>{counters.scored}</dd></div>
         <div><dt className="text-gold-text">Downloaded</dt><dd>{counters.downloaded}</dd></div>
         <div><dt className="text-gold-text">Failed</dt><dd>{counters.failed}</dd></div>
+        <div><dt className="text-gold-text">Blocked</dt><dd>{counters.blocked}</dd></div>
         <div><dt className="text-gold-text">Needs you</dt><dd>{needsYou}</dd></div>
       </dl>
 

@@ -4,6 +4,19 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.7 — bot-wall classification + dataset discovery filter
+
+- Classify Cloudflare / publisher bot challenges (HTTP 403 `cf-mitigated:
+  challenge`) as a distinct `challenge` outcome, not a generic `blocked`.
+- Articles whose every route hit a bot wall are now reported `blocked`
+  (`challenge_page`) separately from `failed`, with a run-level `blocked_count`
+  and a `bot_blocked` bucket in diagnostics and the run monitor.
+- Discovery can now restrict to work types (e.g. `article|preprint`) so the
+  "newest + OA-only" surface no longer floods with datasets; the New-task form
+  exposes "Exclude datasets (articles & preprints only)".
+- Added `docs/smoke-test.md` documenting the retrieval reliability gate and the
+  source downloadability matrix.
+
 ## 0.1.6 — retrieval HTML→PDF resolution
 
 - When a PDF fetch returns an HTML page (DOI resolver / JS viewer), extract the

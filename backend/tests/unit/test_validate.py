@@ -12,6 +12,7 @@ from catfinder.enums import FetchOutcome
 from catfinder.retrieval.validate import (
     classify_html_body,
     classify_response,
+    looks_like_bot_challenge,
     normalize_license,
     validate_docx,
     validate_pdf,
@@ -39,6 +40,17 @@ def test_classify_response_status_first() -> None:
     assert classify_response(500) == FetchOutcome.NETWORK_ERROR
     assert classify_response(200) == FetchOutcome.SUCCESS
     assert classify_response(None) == FetchOutcome.DECLARED_BLOCKED
+
+
+def test_looks_like_bot_challenge() -> None:
+    assert looks_like_bot_challenge({"cf-mitigated": "challenge"}, None) is True
+    assert looks_like_bot_challenge({"Server-Timing": "chlray;desc=x"}, None) is True
+    assert looks_like_bot_challenge({"cf-ray": "abc123"}, None) is False  # not alone sufficient
+    assert looks_like_bot_challenge(None, "<html>Just a moment...</html>") is True
+    assert looks_like_bot_challenge(None, "<html>challenges.cloudflare.com</html>") is True
+    assert looks_like_bot_challenge(None, "<html>captcha required</html>") is True
+    assert looks_like_bot_challenge(None, "<html>access denied</html>") is False
+    assert looks_like_bot_challenge(None, None) is False
 
 
 def test_validate_pdf() -> None:

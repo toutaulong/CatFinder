@@ -108,6 +108,7 @@ def run_to_response(run: TaskRun, *, stage: str = "") -> RunResponse:
             scored=run.scored_count,
             downloaded=run.downloaded_count,
             failed=run.failed_count,
+            blocked=run.blocked_count,
         ),
     )
 

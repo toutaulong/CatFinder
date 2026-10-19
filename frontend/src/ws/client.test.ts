@@ -140,7 +140,7 @@ describe("isWsEvent", () => {
         payload: {
           state: "running",
           stage: "a",
-          counters: { discovered: 0, scored: 0, downloaded: 0, failed: 0 },
+          counters: { discovered: 0, scored: 0, downloaded: 0, failed: 0, blocked: 0 },
           estimate: { label: "" },
           storage: { mode: "link" },
         },

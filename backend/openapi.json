@@ -820,7 +820,8 @@
           "downloaded",
           "failed",
           "skipped",
-          "duplicate"
+          "duplicate",
+          "blocked"
         ],
         "title": "DownloadStatus",
         "type": "string"
@@ -1737,6 +1738,11 @@
       "RunCounters": {
         "additionalProperties": false,
         "properties": {
+          "blocked": {
+            "default": 0,
+            "title": "Blocked",
+            "type": "integer"
+          },
           "discovered": {
             "default": 0,
             "title": "Discovered",
@@ -2945,7 +2951,7 @@
   },
   "info": {
     "title": "CatFinder",
-    "version": "0.1.6"
+    "version": "0.1.7"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -36,7 +36,7 @@ const NAV: { key: Screen; label: string }[] = [
 ];
 
 const BUILD: BuildInfo = {
-  version: "0.1.6",
+  version: "0.1.7",
   build: "Development build",
   commit: "Not available",
   api_version: "1",

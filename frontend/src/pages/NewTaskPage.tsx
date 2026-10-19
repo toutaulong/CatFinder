@@ -18,6 +18,7 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
   const [profile, setProfile] = useState("literature_archive");
   const [keywords, setKeywords] = useState("");
   const [oaOnly, setOaOnly] = useState(false);
+  const [excludeDatasets, setExcludeDatasets] = useState(true);
   const [discovery, setDiscovery] = useState<string[]>(DISCOVERY_DEFAULT);
   const [retrieval, setRetrieval] = useState<string[]>(RETRIEVAL_DEFAULT);
   const [weightAge, setWeightAge] = useState("0.34");
@@ -61,7 +62,15 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
       config: {
         profile,
         keyword_groups: terms.length
-          ? [{ operator: "and", field: "title_abstract", terms, oa_only: oaOnly }]
+          ? [
+              {
+                operator: "and",
+                field: "title_abstract",
+                terms,
+                oa_only: oaOnly,
+                ...(excludeDatasets ? { work_types: ["article", "preprint"] } : {}),
+              },
+            ]
           : [],
         discovery_source_order: discovery,
         retrieval_source_order: retrieval,
@@ -128,6 +137,15 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={oaOnly} onChange={(e) => setOaOnly(e.target.checked)} />
           Open-access only
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={excludeDatasets}
+            onChange={(e) => setExcludeDatasets(e.target.checked)}
+          />
+          Exclude datasets (articles & preprints only)
         </label>
 
         <div className="grid grid-cols-2 gap-4">

@@ -119,7 +119,8 @@ async def build_text_summary(
         lines.append(
             f"  run #{run.id} task={name!r} status={run.status} "
             f"discovered={run.discovered_count} scored={run.scored_count} "
-            f"downloaded={run.downloaded_count} failed={run.failed_count}"
+            f"downloaded={run.downloaded_count} failed={run.failed_count} "
+            f"bot_blocked={run.blocked_count}"
             f"{f' stop={run.stop_reason}' if run.stop_reason else ''}"
         )
     lines.append("")

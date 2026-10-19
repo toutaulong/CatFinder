@@ -64,6 +64,14 @@ def test_translation_echo_openalex() -> None:
     )
 
 
+def test_translation_echo_openalex_work_types() -> None:
+    group = _openalex_group().model_copy(update={"work_types": ["article", "preprint"]})
+    assert translate(group, "openalex").rendered == (
+        'title_and_abstract.search:"carbon diffusion",'
+        "publication_year:2020-2022,open_access.is_oa:true,type:article|preprint"
+    )
+
+
 def test_translation_echo_core() -> None:
     assert translate(_group(), "core").rendered == (
         '((title: "carbon diffusion" OR abstract: "carbon diffusion") '

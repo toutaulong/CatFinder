@@ -756,7 +756,7 @@ export interface components {
          * @description Download state of an article's main file.
          * @enum {string}
          */
-        DownloadStatus: "pending" | "downloaded" | "failed" | "skipped" | "duplicate";
+        DownloadStatus: "pending" | "downloaded" | "failed" | "skipped" | "duplicate" | "blocked";
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -1085,6 +1085,11 @@ export interface components {
         ReviewStatus: "none" | "needs_manual" | "in_progress" | "resolved" | "skipped";
         /** RunCounters */
         RunCounters: {
+            /**
+             * Blocked
+             * @default 0
+             */
+            blocked: number;
             /**
              * Discovered
              * @default 0

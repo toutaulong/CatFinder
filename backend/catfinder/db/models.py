@@ -61,6 +61,7 @@ class TaskRun(Base):
     scored_count: Mapped[int] = mapped_column(Integer, default=0)
     downloaded_count: Mapped[int] = mapped_column(Integer, default=0)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
+    blocked_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(String(24), default=utc_now)
 
 

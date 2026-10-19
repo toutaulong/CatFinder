@@ -145,17 +145,21 @@ class Ladder:
                 ),
             )
         main_stored = False
+        outcomes: list[FetchOutcome] = []
         for candidate in candidates:
             if candidate.role != FileRole.MAIN.value or main_stored:
                 continue
             model_candidate = await self._persist_candidate(article, candidate)
             outcome = await self._attempt(article, candidate, model_candidate)
+            outcomes.append(outcome)
             if outcome is FetchOutcome.SUCCESS:
                 main_stored = True
 
         if main_stored:
             article.download_status = DownloadStatus.DOWNLOADED.value
             article.downloaded_at = utc_now()
+        elif self._all_bot_blocked(outcomes):
+            await review_handoff.mark_bot_blocked(self._session, article)
         else:
             await review_handoff.mark_main_exhausted(self._session, article)
         await self._session.flush()
@@ -271,7 +275,12 @@ class Ladder:
             async with safe_stream(
                 self._client, "GET", url, resolve=resolve_and_validate
             ) as response:
-                info = blocking.classify_block(response.status_code, dict(response.headers))
+                body_hint = (
+                    await self._read_body_hint(response) if response.status_code != 200 else None
+                )
+                info = blocking.classify_block(
+                    response.status_code, dict(response.headers), body_hint
+                )
                 if info.outcome is not FetchOutcome.SUCCESS:
                     await self._record_attempt(article, model_candidate, candidate, info)
                     return info.outcome, None
@@ -379,6 +388,31 @@ class Ladder:
             blocking.BlockInfo(outcome=FetchOutcome.SUCCESS, http_status=200),
         )
         return FetchOutcome.SUCCESS, None
+
+    @staticmethod
+    def _all_bot_blocked(outcomes: list[FetchOutcome]) -> bool:
+        """True when every route attempt hit a publisher bot challenge."""
+        if not outcomes:
+            return False
+        return any(o is FetchOutcome.CHALLENGE for o in outcomes) and all(
+            o in (FetchOutcome.CHALLENGE, FetchOutcome.DECLARED_BLOCKED) for o in outcomes
+        )
+
+    async def _read_body_hint(self, response: httpx.Response) -> str | None:
+        """Read a bounded prefix of a non-200 body to classify bot challenges."""
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            async with asyncio.timeout(10.0):
+                async for chunk in response.aiter_bytes():
+                    chunks.append(chunk)
+                    total += len(chunk)
+                    if total >= 64 * 1024:
+                        break
+        except (TimeoutError, httpx.RequestError):
+            return None
+        data = b"".join(chunks)
+        return data.decode("utf-8", errors="replace")[:8192] if data else None
 
     async def _resolve_landing(self, article: Article) -> str | None:
         """Fetch the OA landing page and return its direct PDF link (if any)."""

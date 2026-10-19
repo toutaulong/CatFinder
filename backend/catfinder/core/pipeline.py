@@ -645,7 +645,7 @@ class Pipeline:
         total = len(article_ids)
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.6 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.7 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:
@@ -714,6 +714,8 @@ class Pipeline:
                     await self._runs.increment(run_id, "downloaded")
                 elif status == DownloadStatus.FAILED.value:
                     await self._runs.increment(run_id, "failed")
+                elif status == DownloadStatus.BLOCKED.value:
+                    await self._runs.increment(run_id, "blocked")
 
         async with self._session_factory() as session:
             downloaded = (
@@ -732,11 +734,25 @@ class Pipeline:
                     )
                 )
             ) or 0
+            blocked = (
+                await session.scalar(
+                    select(func.count(Article.id)).where(
+                        Article.task_id == self._task_id,
+                        Article.download_status == DownloadStatus.BLOCKED.value,
+                    )
+                )
+            ) or 0
 
         await self._emit(
             run_id,
             "log_line",
-            {"level": "info", "message": f"retrieval: {downloaded} downloaded, {failed} failed"},
+            {
+                "level": "info",
+                "message": (
+                    f"retrieval: {downloaded} downloaded, {failed} failed, "
+                    f"{blocked} bot-blocked"
+                ),
+            },
         )
 
     async def _finalise(self, run_id: int) -> None:

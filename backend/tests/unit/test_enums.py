@@ -11,7 +11,7 @@ from catfinder.enums import (
 )
 
 EXPECTED_VALUES: dict[str, list[str]] = {
-    "download_status": ["pending", "downloaded", "failed", "skipped", "duplicate"],
+    "download_status": ["pending", "downloaded", "failed", "skipped", "duplicate", "blocked"],
     "si_status": ["not_attempted", "found", "partial", "none_found", "unavailable", "skipped"],
     "review_status": ["none", "needs_manual", "in_progress", "resolved", "skipped"],
     "oa_status": ["gold", "diamond", "green", "hybrid", "bronze", "closed", "unknown"],

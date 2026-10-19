@@ -103,14 +103,14 @@ async def _table_columns(conn: AsyncConnection) -> dict[str, set[str]]:
 
 
 async def test_migrate(engine: AsyncEngine) -> None:
-    assert await migrate(engine) == 6
+    assert await migrate(engine) == 7
     async with engine.connect() as conn:
         result = await conn.execute(
             text("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
         )
         tables = [row[0] for row in result]
     assert tables == EXPECTED_TABLES
-    assert await migrate(engine) == 6
+    assert await migrate(engine) == 7
     await engine.dispose()
 
 
@@ -175,7 +175,7 @@ async def test_migration_0005_reconciles_duplicate_active_rows(tmp_path: Path) -
                 f"VALUES (1, '{status}', 'x', 0, 0, 0, 0, 'x')"
             )
 
-    assert await migrate(engine) == 6
+    assert await migrate(engine) == 7
 
     async with engine.connect() as conn:
         rows = (await conn.exec_driver_sql("SELECT status FROM task_runs ORDER BY id")).fetchall()
