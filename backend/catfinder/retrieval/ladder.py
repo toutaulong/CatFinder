@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catfinder import logging as catlogger
+from catfinder.core.ratelimit import CircuitBreaker
 from catfinder.db.models import Article, ArticleFile, FetchAttempt, FetchCandidate, utc_now
 from catfinder.enums import DownloadStatus, FailReason, FetchOutcome, FileRole
 from catfinder.retrieval import blocking, review_handoff
@@ -100,11 +101,13 @@ class Ladder:
         *,
         output_root: Path,
         sources: list[MainSource],
+        breaker: CircuitBreaker | None = None,
     ) -> None:
         self._session = session
         self._client = client
         self._output_root = output_root
         self._sources = sources
+        self._breaker = breaker
 
     async def retrieve(self, article: Article) -> str:
         """Run the main ladder to completion for one article; return the candidate breakdown."""
@@ -119,10 +122,14 @@ class Ladder:
                 before = len(collected)
                 collected.extend(await source.collect_main(article, self._client))
                 counts.append(f"{source.source}={len(collected) - before}")
+                if self._breaker is not None:
+                    self._breaker.record_success(source.source)
             except (httpx.RequestError, UnsafeUrlError) as exc:
                 # A transport or URL-safety failure in one source must not wedge
                 # the whole article; skip the source and let the ladder try the rest.
                 counts.append(f"{source.source}=error")
+                if self._breaker is not None:
+                    self._breaker.record_failure(source.source)
                 logger.warning("source %s collect failed: %s", source.source, exc)
 
         hint = 1 if article.pdf_url_used else 0
@@ -161,8 +168,13 @@ class Ladder:
         if main_fmt is not None:
             article.download_status = DownloadStatus.DOWNLOADED.value
             article.downloaded_at = utc_now()
-        elif self._all_bot_blocked(outcomes):
-            await review_handoff.mark_bot_blocked(self._session, article)
+        elif self._all_blocked(outcomes):
+            reason = (
+                FailReason.CHALLENGE_PAGE.value
+                if any(o is FetchOutcome.CHALLENGE for o in outcomes)
+                else FailReason.PAYWALLED.value
+            )
+            await review_handoff.mark_bot_blocked(self._session, article, reason)
         else:
             await review_handoff.mark_main_exhausted(self._session, article)
         await self._session.flush()
@@ -469,13 +481,11 @@ class Ladder:
             await self._session.delete(row)
 
     @staticmethod
-    def _all_bot_blocked(outcomes: list[FetchOutcome]) -> bool:
-        """True when every route attempt hit a publisher bot challenge."""
+    def _all_blocked(outcomes: list[FetchOutcome]) -> bool:
+        """True when every route attempt was blocked as expected (no genuine failure)."""
         if not outcomes:
             return False
-        return any(o is FetchOutcome.CHALLENGE for o in outcomes) and all(
-            o in (FetchOutcome.CHALLENGE, FetchOutcome.DECLARED_BLOCKED) for o in outcomes
-        )
+        return all(o in (FetchOutcome.CHALLENGE, FetchOutcome.DECLARED_BLOCKED) for o in outcomes)
 
     async def _read_body_hint(self, response: httpx.Response) -> str | None:
         """Read a bounded prefix of a non-200 body to classify bot challenges."""

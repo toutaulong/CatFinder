@@ -419,7 +419,7 @@ dependencies = [
 
 [[package]]
 name = "catfinder"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "dirs 5.0.1",
  "reqwest 0.12.28",

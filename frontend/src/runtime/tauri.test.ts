@@ -62,7 +62,7 @@ describe("tauri bridge", () => {
   it("buildIdentity invokes build_identity", async () => {
     setTauri();
     invoke.mockResolvedValue({
-      version: "0.1.8",
+      version: "0.1.9",
       commit: "abc123",
       schema_version: "1",
       archive_version: "1",
@@ -70,6 +70,6 @@ describe("tauri bridge", () => {
     });
     const id = await buildIdentity();
     expect(invoke).toHaveBeenCalledWith("build_identity");
-    expect(id?.version).toBe("0.1.8");
+    expect(id?.version).toBe("0.1.9");
   });
 });

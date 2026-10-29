@@ -4,6 +4,17 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.9 — retrieval: download-target limit & recency ordering
+
+- `limit_count` is now a download target: discovery persists a larger candidate
+  pool and retrieval keeps going until that many articles are downloaded
+  (blocked and failed articles are skipped).
+- Retrieval is ordered most-recent-first.
+- Bot-walled and entitlement-gated articles are recorded `blocked` (with a
+  `challenge_page`/`paywalled` reason) instead of `failed`.
+- A retrieval source that errors 10 times in a row is disabled for the rest of
+  the run.
+
 ## 0.1.8 — discovery & retrieval improvements
 
 - New retrieval sources: Crossref `link` (canonical publisher full-text PDF),

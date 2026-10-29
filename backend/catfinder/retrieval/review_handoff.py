@@ -58,16 +58,18 @@ async def mark_main_exhausted(session: AsyncSession, article: Article) -> Review
     )
 
 
-async def mark_bot_blocked(session: AsyncSession, article: Article) -> ReviewAction:
-    """Terminal case 5: every route was stopped by a publisher bot challenge."""
+async def mark_bot_blocked(
+    session: AsyncSession, article: Article, fail_reason: str | None = None
+) -> ReviewAction:
+    """Terminal case 5: no automated download route (bot-protected or gated)."""
     article.download_status = DownloadStatus.BLOCKED.value
-    article.fail_reason = FailReason.CHALLENGE_PAGE.value
+    article.fail_reason = fail_reason or FailReason.CHALLENGE_PAGE.value
     return await enqueue(
         session,
         article,
         next_action=(
-            "Every automated route returned a publisher bot challenge "
-            "(Cloudflare/CAPTCHA). Retrieve the PDF manually."
+            "No automated download route (bot-protected or entitlement-gated). "
+            "Retrieve the PDF manually."
         ),
     )
 

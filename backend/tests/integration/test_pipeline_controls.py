@@ -59,8 +59,8 @@ def _await_terminal(client, run_id: int) -> str:
     return status
 
 
-def test_limit_count_caps_discovery(client) -> None:
-    """limit_count must stop persisting discovered articles at the requested count."""
+def test_discovery_persists_pool_beyond_limit(client) -> None:
+    """limit_count is the download target; discovery persists a larger pool."""
     with respx.mock:
         respx.get("https://api.openalex.org/works").mock(
             return_value=_openalex_mock(["10.1000/l1", "10.1000/l2"])
@@ -82,7 +82,7 @@ def test_limit_count_caps_discovery(client) -> None:
     articles = client.get(
         "/articles", params={"task_id": task["id"]}, headers=auth_headers(client)
     ).json()
-    assert len(articles["items"]) == 1
+    assert len(articles["items"]) == 2
 
 
 def test_dataset_export_creates_dataset(client, tmp_path) -> None:

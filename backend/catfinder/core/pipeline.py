@@ -19,7 +19,7 @@ from catfinder import logging as catlogger
 from catfinder.config import PLACEHOLDER_CONTACT_EMAIL, Config, validate_email
 from catfinder.core.event_broker import EventBroker
 from catfinder.core.limits import DISK_FLOOR_BYTES
-from catfinder.core.ratelimit import RateLimiter
+from catfinder.core.ratelimit import CircuitBreaker, RateLimiter
 from catfinder.core.runs import RunManager, RunState
 from catfinder.core.scoring import SCORING_VERSION, ScoringWeights, score_article
 from catfinder.core.stages import STAGE_ORDER, Stage
@@ -521,11 +521,12 @@ class Pipeline:
                 )
             ) or 0
             limit = self._cfg.task.limit_count
+            persist_cap = (limit * 20) if limit is not None else None
             doi_to_article: dict[str, Article] = {}
             for article in merged:
                 if article.doi in known_dois:
                     continue
-                if limit is not None and existing + len(doi_to_article) >= limit:
+                if persist_cap is not None and existing + len(doi_to_article) >= persist_cap:
                     break
                 row = self._to_article(article)
                 session.add(row)
@@ -631,11 +632,17 @@ class Pipeline:
         async with self._session_factory() as session:
             rows = list(
                 await session.execute(
-                    select(Article.id, Article.doi).where(
+                    select(Article.id, Article.doi)
+                    .where(
                         Article.task_id == self._task_id,
                         Article.download_status.in_(
                             [DownloadStatus.PENDING.value, DownloadStatus.FAILED.value]
                         ),
+                    )
+                    .order_by(
+                        Article.year.desc(),
+                        Article.publication_date.desc(),
+                        Article.id.asc(),
                     )
                 )
             )
@@ -655,13 +662,18 @@ class Pipeline:
             return
 
         total = len(article_ids)
+        limit = self._cfg.task.limit_count
+        breaker = CircuitBreaker(failure_threshold=10)
+        downloaded_this_run = 0
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.8 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.9 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:
             for index, article_id in enumerate(article_ids, start=1):
+                if limit is not None and downloaded_this_run >= limit:
+                    break
                 # Cancel/pause between articles so a long per-article run stays
                 # responsive to the desktop close/cancel controls.
                 await self._checkpoint(run_id)
@@ -686,7 +698,14 @@ class Pipeline:
                     article = await session.get(Article, article_id)
                     if article is None:
                         continue
-                    ladder = Ladder(session, client, output_root=output_root, sources=sources)
+                    active_sources = [s for s in sources if not breaker.is_open(s.source)]
+                    ladder = Ladder(
+                        session,
+                        client,
+                        output_root=output_root,
+                        sources=active_sources,
+                        breaker=breaker,
+                    )
                     try:
                         async with asyncio.timeout(_ARTICLE_RETRIEVAL_TIMEOUT_S):
                             breakdown = await ladder.retrieve(article)
@@ -726,6 +745,7 @@ class Pipeline:
                         logger.warning("SI retrieval failed for article %s: %s", article_id, exc)
                         await session.rollback()
                 if status == DownloadStatus.DOWNLOADED.value:
+                    downloaded_this_run += 1
                     await self._runs.increment(run_id, "downloaded")
                 elif status == DownloadStatus.FAILED.value:
                     await self._runs.increment(run_id, "failed")
@@ -764,8 +784,7 @@ class Pipeline:
             {
                 "level": "info",
                 "message": (
-                    f"retrieval: {downloaded} downloaded, {failed} failed, "
-                    f"{blocked} bot-blocked"
+                    f"retrieval: {downloaded} downloaded, {failed} failed, " f"{blocked} blocked"
                 ),
             },
         )
