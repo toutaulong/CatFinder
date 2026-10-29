@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "catfinder-backend"
-version = "0.1.7"
+version = "0.1.8"
 description = "CatFinder backend - discovery, scoring, retrieval and archiving pipeline"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Artem Kosianchuk" }]
@@ -63,6 +63,10 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+filterwarnings = [
+    "ignore:Using .httpx. with .starlette.testclient.",
+    "ignore:Exception in thread .*_connection_worker_thread.:pytest.PytestUnhandledThreadExceptionWarning",
+]
 
 [tool.coverage.run]
 source = ["catfinder"]

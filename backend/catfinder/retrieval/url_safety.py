@@ -20,7 +20,15 @@ from catfinder.errors import ValidationError
 MAX_REDIRECTS = 5
 
 _SENSITIVE_HEADERS = frozenset(
-    {"authorization", "api-key", "x-api-key", "cookie", "proxy-authorization", "set-cookie"}
+    {
+        "authorization",
+        "api-key",
+        "x-api-key",
+        "x-els-apikey",
+        "cookie",
+        "proxy-authorization",
+        "set-cookie",
+    }
 )
 
 
@@ -172,11 +180,7 @@ async def safe_stream(
             if nxt is None:
                 yield response
                 return
-            req_headers = strip_cross_origin_headers(
-                req_headers,
-                urlparse(current).hostname or "",
-                urlparse(nxt).hostname or "",
-            )
+            req_headers = strip_cross_origin_headers(req_headers, current, nxt)
             current = nxt
     raise UnsafeUrlError("too many redirects")
 
@@ -199,20 +203,21 @@ async def safe_get(
         nxt = await _next_hop(current, response)
         if nxt is None:
             return response
-        req_headers = strip_cross_origin_headers(
-            req_headers,
-            urlparse(current).hostname or "",
-            urlparse(nxt).hostname or "",
-        )
+        req_headers = strip_cross_origin_headers(req_headers, current, nxt)
         current = nxt
     raise UnsafeUrlError("too many redirects")
 
 
+def _origin_of(url: str) -> tuple[str, str]:
+    parsed = urlparse(url)
+    return (parsed.scheme or "", (parsed.hostname or "").rstrip(".").lower())
+
+
 def strip_cross_origin_headers(
-    headers: dict[str, str], from_host: str, to_host: str
+    headers: dict[str, str], from_url: str, to_url: str
 ) -> dict[str, str]:
-    """Drop sensitive headers when a redirect crosses origins."""
-    if from_host.rstrip(".").lower() == to_host.rstrip(".").lower():
+    """Drop sensitive headers when a redirect changes origin (host *or* scheme)."""
+    if _origin_of(from_url) == _origin_of(to_url):
         return dict(headers)
     return {k: v for k, v in headers.items() if k.lower() not in _SENSITIVE_HEADERS}
 

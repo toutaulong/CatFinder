@@ -1231,6 +1231,8 @@ export interface components {
             contact_email?: string | null;
             /** Core Api Key */
             core_api_key?: string | null;
+            /** Elsevier Api Key */
+            elsevier_api_key?: string | null;
             /** Log Level */
             log_level?: string | null;
             /** Openalex Api Key */

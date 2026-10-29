@@ -12,8 +12,9 @@ from catfinder.retrieval.candidates import FetchCandidate
 
 BLOCK_REASON_CODE = "publisher_pdf_route_not_automated"
 BLOCK_REASON = (
-    "main-PDF automation is deliberately disabled in Iteration 4; no network request "
-    "was made; later sources/manual review remain available"
+    "publisher main-PDF automation is not available (bot-protected or "
+    "entitlement-gated); no network request was made; later sources/manual "
+    "review remain available"
 )
 
 

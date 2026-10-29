@@ -72,11 +72,14 @@ async def test_resolve_and_validate_public_dedup(monkeypatch: pytest.MonkeyPatch
 
 def test_strip_cross_origin_headers() -> None:
     headers = {"Authorization": "Bearer x", "Cookie": "a=b", "Accept": "application/pdf"}
-    same = strip_cross_origin_headers(headers, "a.com", "a.com")
+    same = strip_cross_origin_headers(headers, "https://a.com/x", "https://a.com/y")
     assert "Authorization" in same and "Cookie" in same
-    cross = strip_cross_origin_headers(headers, "a.com", "b.com")
+    cross = strip_cross_origin_headers(headers, "https://a.com/x", "https://b.com/y")
     assert "Authorization" not in cross and "Cookie" not in cross
     assert "Accept" in cross
+    # An https→http redirect on the same host is still a downgrade: strip keys.
+    downgraded = strip_cross_origin_headers(headers, "https://a.com/x", "http://a.com/y")
+    assert "Authorization" not in downgraded and "Cookie" not in downgraded
 
 
 def test_robots_disallows_most_specific() -> None:

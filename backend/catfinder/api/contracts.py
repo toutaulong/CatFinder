@@ -259,6 +259,7 @@ class SettingsPatch(_SnakeModel):
     core_api_key: str | None = None
     openalex_api_key: str | None = None
     springer_nature_api_key: str | None = None
+    elsevier_api_key: str | None = None
 
 
 # ---------------------------------------------------------------------------

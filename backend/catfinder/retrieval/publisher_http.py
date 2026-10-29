@@ -10,6 +10,8 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
+from catfinder.adapters.detect import BLOCKED_PUBLISHERS, publisher_category
+from catfinder.adapters.publishers._declared import declared_blocked_candidate
 from catfinder.db.models import Article
 from catfinder.retrieval.candidates import FetchCandidate
 from catfinder.retrieval.url_safety import UnsafeUrlError, resolve_and_validate, safe_get
@@ -25,6 +27,11 @@ class PublisherHttpSource:
     async def collect_main(
         self, article: Article, client: httpx.AsyncClient
     ) -> list[FetchCandidate]:
+        # Route before publisher HTTP: never hit a Cloudflare bot-walled
+        # publisher; emit a declared-blocked candidate instead (zero network).
+        category = publisher_category(article)
+        if category in BLOCKED_PUBLISHERS:
+            return [declared_blocked_candidate(category)]
         landing = article.landing_page_url
         if not landing:
             return []

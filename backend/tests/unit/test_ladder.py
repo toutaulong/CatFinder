@@ -107,6 +107,189 @@ async def test_ladder_success(
             assert stored.read_bytes() == pdf
 
 
+async def test_ladder_jats_xml_fallback(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A JATS XML body (publisher TDM API) is stored as the main artifact."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    jats = (
+        b'<?xml version="1.0"?><article><front><article-meta>'
+        b"<title>t</title></article-meta></front><body/></article>"
+    )
+    with respx.mock:
+        respx.get("https://example.com/a.xml").mock(
+            return_value=httpx.Response(
+                200, content=jats, headers={"content-type": "application/xml"}
+            )
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/jats")
+            source = FakeSource(
+                [
+                    Candidate(
+                        source="fake",
+                        adapter_id="fake",
+                        route_id="r",
+                        url="https://example.com/a.xml",
+                        format_hint="jats",
+                    )
+                ]
+            )
+            ladder = Ladder(session, httpx.AsyncClient(), output_root=tmp_path, sources=[source])
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.DOWNLOADED.value
+            assert article.retrieval_source == "fake"
+            stored = tmp_path / "downloads" / "10.1_jats" / "article.xml"
+            assert stored.read_bytes() == jats
+
+
+async def test_ladder_passes_request_headers(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A candidate's API-key request headers are forwarded on download."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    pdf = _pdf()
+    with respx.mock:
+        route = respx.get("https://example.com/keyed.pdf").mock(
+            return_value=httpx.Response(
+                200, content=pdf, headers={"content-type": "application/pdf"}
+            )
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/headers")
+            source = FakeSource(
+                [
+                    Candidate(
+                        source="fake",
+                        adapter_id="fake",
+                        route_id="r",
+                        url="https://example.com/keyed.pdf",
+                        format_hint="pdf",
+                        request_headers={"X-ELS-APIKey": "k"},
+                    )
+                ]
+            )
+            ladder = Ladder(session, httpx.AsyncClient(), output_root=tmp_path, sources=[source])
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.DOWNLOADED.value
+            assert route.calls[0].request.headers["x-els-apikey"] == "k"
+
+
+async def test_ladder_prefers_pdf_over_jats(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later reachable PDF must supersede an earlier JATS XML artifact."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    jats = (
+        b'<?xml version="1.0"?><article><front><article-meta>'
+        b"<title>t</title></article-meta></front><body/></article>"
+    )
+    pdf = _pdf()
+
+    class XmlSource:
+        source = "xml_source"
+
+        def enabled(self) -> bool:
+            return True
+
+        async def collect_main(self, article, client):
+            return [
+                Candidate(
+                    source="xml_source",
+                    adapter_id="x",
+                    route_id="r",
+                    url="https://example.com/a.xml",
+                    format_hint="jats",
+                )
+            ]
+
+    class PdfSource:
+        source = "pdf_source"
+
+        def enabled(self) -> bool:
+            return True
+
+        async def collect_main(self, article, client):
+            return [
+                Candidate(
+                    source="pdf_source",
+                    adapter_id="p",
+                    route_id="r",
+                    url="https://example.com/b.pdf",
+                    format_hint="pdf",
+                )
+            ]
+
+    with respx.mock:
+        respx.get("https://example.com/a.xml").mock(
+            return_value=httpx.Response(
+                200, content=jats, headers={"content-type": "application/xml"}
+            )
+        )
+        respx.get("https://example.com/b.pdf").mock(
+            return_value=httpx.Response(
+                200, content=pdf, headers={"content-type": "application/pdf"}
+            )
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/prefer-pdf")
+            ladder = Ladder(
+                session,
+                httpx.AsyncClient(),
+                output_root=tmp_path,
+                sources=[XmlSource(), PdfSource()],
+            )
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.DOWNLOADED.value
+            stored = tmp_path / "downloads" / "10.1_prefer-pdf" / "article.pdf"
+            assert stored.read_bytes() == pdf
+            assert not (tmp_path / "downloads" / "10.1_prefer-pdf" / "article.xml").exists()
+
+
+async def test_ladder_derived_url_drops_api_key(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A landing-fallback PDF host must not receive the candidate's API key."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    pdf = _pdf()
+    landing_html = (
+        '<html><meta name="citation_pdf_url" ' 'content="https://untrusted.example/pdf"></html>'
+    )
+    with respx.mock:
+        respx.get("https://api.elsevier.com/keyed").mock(return_value=httpx.Response(403))
+        respx.get("https://example.com/landing").mock(
+            return_value=httpx.Response(200, text=landing_html)
+        )
+        pdf_route = respx.get("https://untrusted.example/pdf").mock(
+            return_value=httpx.Response(
+                200, content=pdf, headers={"content-type": "application/pdf"}
+            )
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/leak")
+            article.landing_page_url = "https://example.com/landing"
+            source = FakeSource(
+                [
+                    Candidate(
+                        source="elsevier",
+                        adapter_id="elsevier",
+                        route_id="r",
+                        url="https://api.elsevier.com/keyed",
+                        format_hint="jats",
+                        request_headers={"X-ELS-APIKey": "top-secret"},
+                    )
+                ]
+            )
+            ladder = Ladder(session, httpx.AsyncClient(), output_root=tmp_path, sources=[source])
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.DOWNLOADED.value
+            assert "x-els-apikey" not in pdf_route.calls[0].request.headers
+
+
 async def test_ladder_exhaustion(
     session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

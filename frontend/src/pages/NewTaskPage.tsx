@@ -11,7 +11,7 @@ export interface NewTaskPageProps {
 }
 
 const DISCOVERY_DEFAULT = ["openalex", "crossref", "core", "europepmc", "doaj"];
-const RETRIEVAL_DEFAULT = ["unpaywall", "europepmc", "core", "openaire", "preprints", "publisher_http"];
+const RETRIEVAL_DEFAULT = ["unpaywall", "crossref", "core", "europepmc", "pmc", "springer_oa", "elsevier", "mdpi", "openaire", "preprints", "publisher_http"];
 
 export function NewTaskPage({ onCreated }: NewTaskPageProps) {
   const [name, setName] = useState("");

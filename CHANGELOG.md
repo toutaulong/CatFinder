@@ -4,6 +4,27 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.8 — discovery & retrieval improvements
+
+- New retrieval sources: Crossref `link` (canonical publisher full-text PDF),
+  PubMed Central OA (DOI → PMCID → NCBI OA PDF), and a self-degrading Elsevier
+  ScienceDirect adapter (JATS XML full text; `declared_blocked` without a key or
+  institutional entitlement).
+- JATS XML-as-fallback storage: publisher TDM APIs that return XML instead of a
+  PDF are now stored as the main artifact (`article.xml`, `format=jats`) when no
+  PDF is obtainable.
+- Publisher routing: the generic landing route emits `declared_blocked` (zero
+  network) for Cloudflare bot-walled publishers (ACS, RSC, Wiley, ChemRxiv)
+  instead of hitting their web URLs; the Springer/MDPI adapters self-select by
+  publisher.
+- Added `ELSEVIER_API_KEY` config + a settings note that the key is free but
+  full text is gated by institutional entitlement.
+- PDF-first ordering: a JATS XML artifact is stored only when no PDF source
+  succeeds, and a later reachable PDF supersedes an earlier XML artifact.
+- API-key safety: per-candidate request headers are applied only to the
+  candidate's own URL (never HTML-extracted or landing-fallback URLs), and are
+  stripped on any redirect that changes host or downgrades https→http.
+
 ## 0.1.7 — bot-wall classification + dataset discovery filter
 
 - Classify Cloudflare / publisher bot challenges (HTTP 403 `cf-mitigated:

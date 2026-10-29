@@ -45,6 +45,9 @@ class FetchCandidate(BaseModel):
     declared_blocked: bool = False
     block_reason_code: str | None = None
     block_reason: str | None = None
+    # Per-candidate request headers for API-keyed sources (e.g. X-ELS-APIKey).
+    # Never persisted; stripped on cross-origin redirects by the URL-safety layer.
+    request_headers: dict[str, str] | None = None
     discovered_from: list[dict[str, object]] = Field(default_factory=list)
 
 

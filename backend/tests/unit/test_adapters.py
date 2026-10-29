@@ -11,7 +11,6 @@ import respx
 
 from catfinder.adapters.base import AdapterRoute, ApiConfig, assert_no_prohibited_fields
 from catfinder.adapters.publishers.acs import AcsSource
-from catfinder.adapters.publishers.elsevier import ElsevierSource
 from catfinder.adapters.publishers.mdpi import MdpiSource
 from catfinder.adapters.publishers.rsc import RscSource
 from catfinder.adapters.publishers.springer_oa import SpringerOaSource
@@ -63,7 +62,7 @@ def test_clean_route_passes() -> None:
 
 
 async def test_declared_blocked_stubs_zero_network() -> None:
-    for cls in (AcsSource, RscSource, ElsevierSource, WileySource):
+    for cls in (AcsSource, RscSource, WileySource):
         source = cls()
         with respx.mock:
             async with httpx.AsyncClient() as client:

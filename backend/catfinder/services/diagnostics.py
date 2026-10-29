@@ -93,7 +93,7 @@ async def build_text_summary(
     config: Mapping[str, object] | None = None,
 ) -> str:
     """Build a human-readable, fully-redacted diagnostic log (no secrets)."""
-    from catfinder.db.models import RunEvent, Task, TaskConfig, TaskRun
+    from catfinder.db.models import Article, RunEvent, Task, TaskConfig, TaskRun
 
     lines: list[str] = ["CatFinder diagnostics", "=" * 21, ""]
 
@@ -106,6 +106,7 @@ async def build_text_summary(
             ("core_api_key", "core_api_key"),
             ("openalex_api_key", "openalex_api_key"),
             ("springer_nature_api_key", "springer_nature_api_key"),
+            ("elsevier_api_key", "elsevier_api_key"),
         ):
             lines.append(f"  {label}: {'configured' if user.get(key) else 'not set'}")
         lines.append("")
@@ -169,10 +170,20 @@ async def build_text_summary(
     attempts = list(
         await session.scalars(select(FetchAttempt).order_by(FetchAttempt.id.desc()).limit(200))
     )
+    doi_by_id: dict[int, str | None] = {}
+    if attempts:
+        doi_by_id = {
+            row.id: row.doi
+            for row in await session.scalars(
+                select(Article).where(Article.id.in_([a.article_id for a in attempts]))
+            )
+        }
     lines.append(f"[Recent retrieval attempts] ({len(attempts)}, newest first)")
     for attempt in attempts:
         lines.append(
-            f"  article={attempt.article_id} source={attempt.source} "
+            f"  article={attempt.article_id} "
+            f"doi={doi_by_id.get(attempt.article_id or -1)} "
+            f"source={attempt.source} "
             f"route={attempt.route_id} outcome={attempt.outcome} "
             f"http={attempt.http_status}"
             f"{f' reason={attempt.block_reason_code}' if attempt.block_reason_code else ''}"

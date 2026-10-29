@@ -48,6 +48,9 @@ def _user_to_dict(user: UserConfig) -> dict[str, object]:
             if user.springer_nature_api_key
             else None
         ),
+        "elsevier_api_key": (
+            user.elsevier_api_key.get_secret_value() if user.elsevier_api_key else None
+        ),
         "output_root": str(user.output_root) if user.output_root else None,
         "log_level": user.log_level,
         "prevent_sleep": user.prevent_sleep,
@@ -77,6 +80,7 @@ def _settings_response(user: UserConfig) -> SettingsResponse:
             "core_api_key": user.core_api_key is not None,
             "openalex_api_key": user.openalex_api_key is not None,
             "springer_nature_api_key": user.springer_nature_api_key is not None,
+            "elsevier_api_key": user.elsevier_api_key is not None,
         },
     )
 
@@ -112,6 +116,10 @@ async def patch_settings(patch: SettingsPatch, request: Request) -> SettingsResp
     if "springer_nature_api_key" in provided:
         user.springer_nature_api_key = (
             SecretStr(patch.springer_nature_api_key) if patch.springer_nature_api_key else None
+        )
+    if "elsevier_api_key" in provided:
+        user.elsevier_api_key = (
+            SecretStr(patch.elsevier_api_key) if patch.elsevier_api_key else None
         )
     _save(user)
     return _settings_response(user)

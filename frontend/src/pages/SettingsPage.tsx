@@ -15,6 +15,7 @@ export function SettingsPage(_props: SettingsPageProps) {
   const [coreKey, setCoreKey] = useState("");
   const [openalexKey, setOpenalexKey] = useState("");
   const [springerKey, setSpringerKey] = useState("");
+  const [elsevierKey, setElsevierKey] = useState("");
   const [email, setEmail] = useState("");
   const [outputRoot, setOutputRoot] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,10 @@ export function SettingsPage(_props: SettingsPageProps) {
     }
   }
 
-  async function patchCredential(field: "core_api_key" | "openalex_api_key" | "springer_nature_api_key", value: string | null) {
+  async function patchCredential(
+    field: "core_api_key" | "openalex_api_key" | "springer_nature_api_key" | "elsevier_api_key",
+    value: string | null,
+  ) {
     setError(null);
     try {
       const next = await api.patchSettings({ [field]: value });
@@ -92,6 +96,7 @@ export function SettingsPage(_props: SettingsPageProps) {
         if (field === "core_api_key") setCoreKey("");
         if (field === "openalex_api_key") setOpenalexKey("");
         if (field === "springer_nature_api_key") setSpringerKey("");
+        if (field === "elsevier_api_key") setElsevierKey("");
       }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
@@ -226,6 +231,7 @@ export function SettingsPage(_props: SettingsPageProps) {
               ["core_api_key", "CORE API key", coreKey, setCoreKey],
               ["openalex_api_key", "OpenAlex API key", openalexKey, setOpenalexKey],
               ["springer_nature_api_key", "Springer Nature API key", springerKey, setSpringerKey],
+              ["elsevier_api_key", "Elsevier ScienceDirect API key", elsevierKey, setElsevierKey],
             ] as const
           ).map(([field, label, value, setValue]) => (
             <label key={field} className="block text-sm">
@@ -256,6 +262,11 @@ export function SettingsPage(_props: SettingsPageProps) {
                   </Button>
                 ) : null}
               </div>
+              {field === "elsevier_api_key" ? (
+                <p className="mt-1 text-xs text-body">
+                  Key is free, but full-text is gated by institutional entitlement.
+                </p>
+              ) : null}
             </label>
           ))}
         </div>

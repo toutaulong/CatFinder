@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
 
@@ -92,6 +93,19 @@ def validate_pdf(
         return ValidationResult(False, FailReason.TOO_LARGE.value)
     if b"%%EOF" not in data[-2048:]:
         return ValidationResult(False, FailReason.INVALID_PDF.value)
+    return ValidationResult(True)
+
+
+def validate_jats(data: bytes, *, max_bytes: int = MAIN_MAX_BYTES) -> ValidationResult:
+    """Validate a JATS XML full-text artifact (well-formed, ``<article>`` root)."""
+    if len(data) > max_bytes:
+        return ValidationResult(False, FailReason.TOO_LARGE.value)
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return ValidationResult(False)
+    if root.tag.rsplit("}", 1)[-1].lower() != "article":
+        return ValidationResult(False)
     return ValidationResult(True)
 
 

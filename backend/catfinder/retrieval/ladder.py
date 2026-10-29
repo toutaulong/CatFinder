@@ -12,6 +12,7 @@ from typing import Protocol
 
 import httpx
 from bs4 import BeautifulSoup
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catfinder import logging as catlogger
@@ -27,7 +28,7 @@ from catfinder.retrieval.url_safety import (
     safe_stream,
     validate_url,
 )
-from catfinder.retrieval.validate import validate_pdf
+from catfinder.retrieval.validate import validate_jats, validate_pdf
 from catfinder.storage.writer import MAIN_MAX_BYTES, ByteCeilingError, register_blob, write_bounded
 
 # Per-candidate download budget (in addition to the client's 30s per-chunk
@@ -144,18 +145,20 @@ class Ladder:
                     discovered_from=[{"source": "discovery"}],
                 ),
             )
-        main_stored = False
+        main_fmt: str | None = None
         outcomes: list[FetchOutcome] = []
         for candidate in candidates:
-            if candidate.role != FileRole.MAIN.value or main_stored:
+            if candidate.role != FileRole.MAIN.value or main_fmt == "pdf":
                 continue
             model_candidate = await self._persist_candidate(article, candidate)
-            outcome = await self._attempt(article, candidate, model_candidate)
+            outcome, fmt = await self._attempt(article, candidate, model_candidate)
             outcomes.append(outcome)
-            if outcome is FetchOutcome.SUCCESS:
-                main_stored = True
+            if fmt == "pdf":
+                main_fmt = "pdf"
+            elif fmt == "jats" and main_fmt is None:
+                main_fmt = "jats"
 
-        if main_stored:
+        if main_fmt is not None:
             article.download_status = DownloadStatus.DOWNLOADED.value
             article.downloaded_at = utc_now()
         elif self._all_bot_blocked(outcomes):
@@ -193,7 +196,7 @@ class Ladder:
 
     async def _attempt(
         self, article: Article, candidate: Candidate, model_candidate: FetchCandidate
-    ) -> FetchOutcome:
+    ) -> tuple[FetchOutcome, str | None]:
         if candidate.declared_blocked:
             await self._record_attempt(
                 article,
@@ -204,46 +207,55 @@ class Ladder:
                     candidate.block_reason or "",
                 ),
             )
-            return FetchOutcome.DECLARED_BLOCKED
+            return FetchOutcome.DECLARED_BLOCKED, None
         if not candidate.url:
             await self._record_attempt(
                 article, model_candidate, candidate, blocking.classify_block(None)
             )
-            return FetchOutcome.DECLARED_BLOCKED
+            return FetchOutcome.DECLARED_BLOCKED, None
 
         target = self._target_path(article)
         target.parent.mkdir(parents=True, exist_ok=True)
 
         tried: set[str] = set()
-        urls = [candidate.url]
+        # The candidate's own URL carries its API-key headers; derived URLs
+        # (HTML-extracted / landing-fallback) must not inherit them.
+        urls: list[tuple[str, dict[str, str] | None]] = [(candidate.url, candidate.request_headers)]
         outcome = FetchOutcome.INVALID_CONTENT
+        stored_fmt: str | None = None
         while urls:
-            url = urls.pop(0)
+            url, headers = urls.pop(0)
             if url in tried:
                 continue
             tried.add(url)
-            outcome, html = await self._try_url(article, candidate, model_candidate, url, target)
-            if outcome is FetchOutcome.SUCCESS:
-                return FetchOutcome.SUCCESS
+            outcome, html, fmt = await self._try_url(
+                article, candidate, model_candidate, url, target, headers
+            )
+            if fmt == "pdf":
+                return FetchOutcome.SUCCESS, "pdf"
+            if fmt == "jats":
+                stored_fmt = "jats"
             # An HTML page (DOI resolver / JS viewer) usually links the real PDF.
             if html:
                 extracted = _extract_pdf_url(html)
                 if extracted and extracted not in tried:
-                    urls.append(extracted)
+                    urls.append((extracted, None))
                     continue
-            # A direct-PDF 403/404 often means the landing page serves the current
-            # accessible PDF; resolve it as a fallback.
-            if (
-                outcome in (FetchOutcome.BLOCKED, FetchOutcome.NOT_FOUND)
-                and article.landing_page_url
-            ):
+            # A direct-PDF 403/404 — or a JATS-only success — may still have an
+            # accessible PDF on the landing page; resolve it as a fallback.
+            want_landing = (
+                outcome in (FetchOutcome.BLOCKED, FetchOutcome.NOT_FOUND) or fmt == "jats"
+            )
+            if want_landing and article.landing_page_url:
                 landing_pdf = await self._resolve_landing(article)
                 if landing_pdf and landing_pdf not in tried:
-                    urls.append(landing_pdf)
+                    urls.append((landing_pdf, None))
                     continue
             break
+        if stored_fmt == "jats":
+            return FetchOutcome.SUCCESS, "jats"
         target.unlink(missing_ok=True)
-        return outcome
+        return outcome, None
 
     async def _try_url(
         self,
@@ -252,8 +264,9 @@ class Ladder:
         model_candidate: FetchCandidate,
         url: str,
         target: Path,
-    ) -> tuple[FetchOutcome, str | None]:
-        """Download ``url`` to ``target``; return (outcome, html_or_None)."""
+        headers: dict[str, str] | None,
+    ) -> tuple[FetchOutcome, str | None, str | None]:
+        """Download ``url`` to ``target``; return (outcome, html_or_None, stored_fmt)."""
         try:
             validate_url(url)
             await resolve_and_validate(url)
@@ -268,12 +281,16 @@ class Ladder:
                     block_reason=exc.message,
                 ),
             )
-            return FetchOutcome.BLOCKED, None
+            return FetchOutcome.BLOCKED, None, None
 
         final_url: str | None = None
         try:
             async with safe_stream(
-                self._client, "GET", url, resolve=resolve_and_validate
+                self._client,
+                "GET",
+                url,
+                resolve=resolve_and_validate,
+                headers=headers,
             ) as response:
                 body_hint = (
                     await self._read_body_hint(response) if response.status_code != 200 else None
@@ -283,7 +300,7 @@ class Ladder:
                 )
                 if info.outcome is not FetchOutcome.SUCCESS:
                     await self._record_attempt(article, model_candidate, candidate, info)
-                    return info.outcome, None
+                    return info.outcome, None, None
                 final_url = str(response.url)
                 try:
                     async with asyncio.timeout(_DOWNLOAD_TIMEOUT_S):
@@ -302,7 +319,7 @@ class Ladder:
                             retryable=True,
                         ),
                     )
-                    return FetchOutcome.TIMEOUT, None
+                    return FetchOutcome.TIMEOUT, None, None
         except UnsafeUrlError as exc:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -315,7 +332,7 @@ class Ladder:
                     block_reason=exc.message,
                 ),
             )
-            return FetchOutcome.BLOCKED, None
+            return FetchOutcome.BLOCKED, None, None
         except httpx.RequestError as exc:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -329,7 +346,7 @@ class Ladder:
                     block_reason=str(exc),
                 ),
             )
-            return FetchOutcome.NETWORK_ERROR, None
+            return FetchOutcome.NETWORK_ERROR, None, None
         except ByteCeilingError:
             target.unlink(missing_ok=True)
             await self._record_attempt(
@@ -340,11 +357,26 @@ class Ladder:
                     outcome=FetchOutcome.INVALID_CONTENT, block_reason_code="too_large"
                 ),
             )
-            return FetchOutcome.INVALID_CONTENT, None
+            return FetchOutcome.INVALID_CONTENT, None, None
 
         data = target.read_bytes()
         result = validate_pdf(data)
         if not result.ok:
+            # JATS XML full-text fallback: publisher TDM APIs return XML, not a
+            # PDF. Store the XML as the main artifact when it is valid JATS.
+            if validate_jats(data).ok:
+                await self._store_main(
+                    article,
+                    candidate,
+                    model_candidate,
+                    url,
+                    final_url,
+                    sha256,
+                    size,
+                    "jats",
+                    target,
+                )
+                return FetchOutcome.SUCCESS, None, "jats"
             html = None
             if result.fail_reason == FailReason.HTML_INSTEAD_OF_PDF.value:
                 html = data.decode("utf-8", errors="replace")
@@ -356,9 +388,40 @@ class Ladder:
                     outcome=FetchOutcome.INVALID_CONTENT, block_reason_code=result.fail_reason
                 ),
             )
-            return FetchOutcome.INVALID_CONTENT, html
+            return FetchOutcome.INVALID_CONTENT, html, None
 
-        await register_blob(self._session, sha256, size_bytes=size, fmt="pdf")
+        await self._store_main(
+            article, candidate, model_candidate, url, final_url, sha256, size, "pdf", target
+        )
+        return FetchOutcome.SUCCESS, None, "pdf"
+
+    async def _store_main(
+        self,
+        article: Article,
+        candidate: Candidate,
+        model_candidate: FetchCandidate,
+        url: str,
+        final_url: str | None,
+        sha256: str,
+        size: int,
+        fmt: str,
+        target: Path,
+    ) -> None:
+        """Persist a validated main artifact (``pdf`` or ``jats``) as the article file."""
+        if fmt == "pdf":
+            # A PDF supersedes any earlier JATS fallback artifact.
+            await self._remove_main_jats(article)
+        filename = "article.pdf" if fmt == "pdf" else "article.xml"
+        final_path = target.with_name(filename)
+        if final_path != target:
+            target.replace(final_path)
+        await register_blob(
+            self._session,
+            sha256,
+            size_bytes=size,
+            fmt=fmt,
+            mime="application/pdf" if fmt == "pdf" else "application/xml",
+        )
         self._session.add(
             ArticleFile(
                 article_id=article.id,
@@ -368,8 +431,8 @@ class Ladder:
                 source=candidate.source,
                 source_url=url,
                 final_url=final_url or url,
-                original_filename="article.pdf",
-                format="pdf",
+                original_filename=filename,
+                format=fmt,
                 size_bytes=size,
                 status="downloaded",
                 validation_result="valid",
@@ -380,14 +443,30 @@ class Ladder:
             )
         )
         article.retrieval_source = candidate.source
-        article.pdf_url_used = url
+        if fmt == "pdf":
+            article.pdf_url_used = url
         await self._record_attempt(
             article,
             model_candidate,
             candidate,
             blocking.BlockInfo(outcome=FetchOutcome.SUCCESS, http_status=200),
         )
-        return FetchOutcome.SUCCESS, None
+
+    async def _remove_main_jats(self, article: Article) -> None:
+        """Delete a previously-stored main JATS artifact (superseded by a PDF)."""
+        rows = list(
+            await self._session.scalars(
+                select(ArticleFile).where(
+                    ArticleFile.article_id == article.id,
+                    ArticleFile.role == FileRole.MAIN.value,
+                    ArticleFile.format == "jats",
+                )
+            )
+        )
+        for row in rows:
+            if article.folder_path:
+                Path(article.folder_path, "article.xml").unlink(missing_ok=True)
+            await self._session.delete(row)
 
     @staticmethod
     def _all_bot_blocked(outcomes: list[FetchOutcome]) -> bool:

@@ -58,6 +58,25 @@ async def test_no_landing_url() -> None:
         assert await source.collect_main(Article(doi="10.1/x", title="T"), client) == []
 
 
+async def test_blocked_publisher_declared_blocked() -> None:
+    """A Cloudflare bot-walled publisher is declared-blocked with zero network."""
+    source = PublisherHttpSource()
+    article = Article(
+        doi="10.1002/x",
+        title="T",
+        publisher="Wiley",
+        landing_page_url="https://onlinelibrary.wiley.com/doi/x",
+    )
+    with respx.mock:
+        async with httpx.AsyncClient() as client:
+            result = await source.collect_main(article, client)
+        assert len(respx.calls) == 0
+    assert len(result) == 1
+    assert result[0].declared_blocked is True
+    assert result[0].url is None
+    assert result[0].adapter_id == "wiley"
+
+
 async def test_404_no_candidates() -> None:
     assert await _collect("<html>404</html>", status=404) == []
 

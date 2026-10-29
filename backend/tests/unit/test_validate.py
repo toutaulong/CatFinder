@@ -15,6 +15,7 @@ from catfinder.retrieval.validate import (
     looks_like_bot_challenge,
     normalize_license,
     validate_docx,
+    validate_jats,
     validate_pdf,
     validate_zip,
 )
@@ -60,6 +61,20 @@ def test_validate_pdf() -> None:
     assert validate_pdf(b"%PDF-1.4\n%%EOF").fail_reason == "invalid_pdf"  # too small
     assert validate_pdf(_pdf(with_eof=False)).fail_reason == "invalid_pdf"  # truncated
     assert validate_pdf(_pdf(), max_bytes=100).fail_reason == "too_large"
+
+
+def test_validate_jats() -> None:
+    jats = (
+        b'<?xml version="1.0"?><article><front><article-meta>'
+        b"<title>t</title></article-meta></front><body/></article>"
+    )
+    assert validate_jats(jats).ok is True
+    namespaced = b'<article xmlns="http://jats.nlm.nih.gov/ns/archiving/1.0/"><body/></article>'
+    assert validate_jats(namespaced).ok is True
+    assert validate_jats(b"<html><body>paywall</body></html>").ok is False
+    assert validate_jats(b"%PDF-1.4\n%%EOF").ok is False
+    assert validate_jats(b"<book/>").ok is False  # not an article root
+    assert validate_jats(b"<article><unclosed>").ok is False  # malformed
 
 
 def test_classify_html_body() -> None:

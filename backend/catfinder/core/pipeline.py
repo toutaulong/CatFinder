@@ -77,17 +77,22 @@ def build_retrieval_source(name: str, cfg: Config) -> MainSource | None:
     Every source ID in ``DEFAULT_RETRIEVAL_ORDER`` must return a source here;
     any other ID yields ``None`` so the caller can reject it explicitly.
     """
+    from catfinder.adapters.publishers.elsevier import ElsevierSource
     from catfinder.adapters.publishers.mdpi import MdpiSource
     from catfinder.adapters.publishers.springer_oa import SpringerOaSource
     from catfinder.retrieval.core_dl import CoreSource as CoreRetrieval
+    from catfinder.retrieval.crossref_link import CrossrefLinkSource
     from catfinder.retrieval.europepmc_fulltext import EuropePmcSource as EuropePmcRetrieval
     from catfinder.retrieval.openaire import OpenaireSource
+    from catfinder.retrieval.pmc import PmcSource
     from catfinder.retrieval.preprints import PreprintsSource
     from catfinder.retrieval.publisher_http import PublisherHttpSource
     from catfinder.retrieval.unpaywall import UnpaywallSource
 
     if name == "unpaywall":
         return UnpaywallSource(str(cfg.user.contact_email))
+    if name == "crossref":
+        return CrossrefLinkSource()
     if name == "core":
         key = cfg.user.core_api_key.get_secret_value() if cfg.user.core_api_key else None
         return CoreRetrieval(key)
@@ -100,10 +105,15 @@ def build_retrieval_source(name: str, cfg: Config) -> MainSource | None:
             else None
         )
         return SpringerOaSource(key)
+    if name == "elsevier":
+        key = cfg.user.elsevier_api_key.get_secret_value() if cfg.user.elsevier_api_key else None
+        return ElsevierSource(key)
     if name == "mdpi":
         return MdpiSource()
     if name == "openaire":
         return OpenaireSource()
+    if name == "pmc":
+        return PmcSource(str(cfg.user.contact_email))
     if name == "preprints":
         return PreprintsSource()
     if name == "publisher_http":
@@ -619,9 +629,9 @@ class Pipeline:
         ]
 
         async with self._session_factory() as session:
-            article_ids = list(
-                await session.scalars(
-                    select(Article.id).where(
+            rows = list(
+                await session.execute(
+                    select(Article.id, Article.doi).where(
                         Article.task_id == self._task_id,
                         Article.download_status.in_(
                             [DownloadStatus.PENDING.value, DownloadStatus.FAILED.value]
@@ -629,6 +639,8 @@ class Pipeline:
                     )
                 )
             )
+        article_ids = [row[0] for row in rows]
+        doi_by_id = {row[0]: row[1] for row in rows}
 
         if not article_ids:
             await self._emit(
@@ -645,7 +657,7 @@ class Pipeline:
         total = len(article_ids)
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.7 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.8 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:
@@ -658,7 +670,10 @@ class Pipeline:
                     "log_line",
                     {
                         "level": "info",
-                        "message": f"retrieval: article {index}/{total} (id {article_id})",
+                        "message": (
+                            f"retrieval: article {index}/{total} "
+                            f"(id {article_id}, doi {doi_by_id.get(article_id)})"
+                        ),
                     },
                 )
                 # Reload the article inside its owning session so Ladder/SiChain
@@ -692,7 +707,7 @@ class Pipeline:
                         {
                             "level": "info",
                             "message": (
-                                f"retrieval: article {article_id} -> {status}"
+                                f"retrieval: article {article_id} (doi {article.doi}) -> {status}"
                                 f"{f' ({fail_reason})' if fail_reason else ''}"
                                 f" [{breakdown}]"
                             ),

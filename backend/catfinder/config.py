@@ -24,6 +24,7 @@ ENV_CONTACT_EMAIL = "CATFINDER_CONTACT_EMAIL"
 ENV_CORE_API_KEY = "CORE_API_KEY"
 ENV_OPENALEX_API_KEY = "OPENALEX_API_KEY"
 ENV_SPRINGER_NATURE_API_KEY = "SPRINGER_NATURE_API_KEY"
+ENV_ELSEVIER_API_KEY = "ELSEVIER_API_KEY"
 ENV_OUTPUT_ROOT = "CATFINDER_OUTPUT_ROOT"
 ENV_LOG_LEVEL = "CATFINDER_LOG_LEVEL"
 ENV_HUMAN_LOGS = "CATFINDER_HUMAN_LOGS"
@@ -34,6 +35,7 @@ ENV_VAR_NAMES: frozenset[str] = frozenset(
         ENV_CORE_API_KEY,
         ENV_OPENALEX_API_KEY,
         ENV_SPRINGER_NATURE_API_KEY,
+        ENV_ELSEVIER_API_KEY,
         ENV_OUTPUT_ROOT,
         ENV_LOG_LEVEL,
         ENV_HUMAN_LOGS,
@@ -48,9 +50,12 @@ PROFILE_DATASET_EXTRACTION: Profile = "dataset_for_extraction"
 DEFAULT_DISCOVERY_ORDER: list[str] = ["openalex", "crossref", "core", "europepmc", "doaj"]
 DEFAULT_RETRIEVAL_ORDER: list[str] = [
     "unpaywall",
+    "crossref",
     "core",
     "europepmc",
+    "pmc",
     "springer_oa",
+    "elsevier",
     "mdpi",
     "openaire",
     "preprints",
@@ -115,6 +120,7 @@ class UserConfig(BaseModel):
     core_api_key: SecretStr | None = None
     openalex_api_key: SecretStr | None = None
     springer_nature_api_key: SecretStr | None = None
+    elsevier_api_key: SecretStr | None = None
     output_root: Path | None = None
     log_level: str = "info"
     prevent_sleep: bool = True
@@ -255,6 +261,10 @@ def load_config(
     if springer_nature_api_key is None:
         springer_nature_api_key = env_values.get(ENV_SPRINGER_NATURE_API_KEY)
 
+    elsevier_api_key = _cli_str(cli_values, "elsevier_api_key")
+    if elsevier_api_key is None:
+        elsevier_api_key = env_values.get(ENV_ELSEVIER_API_KEY)
+
     user = UserConfig(
         contact_email=contact_email,
         core_api_key=SecretStr(core_api_key) if core_api_key else None,
@@ -262,6 +272,7 @@ def load_config(
         springer_nature_api_key=(
             SecretStr(springer_nature_api_key) if springer_nature_api_key else None
         ),
+        elsevier_api_key=SecretStr(elsevier_api_key) if elsevier_api_key else None,
         output_root=output_root,
         log_level=log_level,
         prevent_sleep=_cli_bool(cli_values, "prevent_sleep", True),

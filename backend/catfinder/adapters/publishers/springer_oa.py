@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
+from catfinder.adapters.detect import publisher_category
 from catfinder.db.models import Article
 from catfinder.retrieval.candidates import FetchCandidate
 from catfinder.retrieval.publisher_http import PublisherHttpSource
@@ -29,6 +30,8 @@ class SpringerOaSource:
     async def collect_main(
         self, article: Article, client: httpx.AsyncClient
     ) -> list[FetchCandidate]:
+        if publisher_category(article) != "springer":
+            return []
         if not self.enabled() or not article.doi or not self._api_key:
             return []
         response = await client.get(
