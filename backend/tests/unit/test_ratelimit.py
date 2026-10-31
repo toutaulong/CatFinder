@@ -7,7 +7,13 @@ import time
 
 import pytest
 
-from catfinder.core.limits import RATE_LIMITS, SourceRateLimit, effective_interval
+from catfinder.core.limits import (
+    CANDIDATE_POOL_CAP,
+    RATE_LIMITS,
+    SourceRateLimit,
+    candidate_pool_cap,
+    effective_interval,
+)
 from catfinder.core.ratelimit import CircuitBreaker, RateLimiter
 
 
@@ -30,6 +36,13 @@ def test_rate_limits_table() -> None:
 def test_effective_interval() -> None:
     assert effective_interval(1000, 250) == 1000
     assert effective_interval(0, 250) == 250
+
+
+def test_candidate_pool_cap() -> None:
+    assert candidate_pool_cap(None) == CANDIDATE_POOL_CAP
+    assert candidate_pool_cap(50) == 1000  # 50 * 20 oversampling
+    # Oversampling is clamped by the §12 guardrail.
+    assert candidate_pool_cap(1_000_000) == CANDIDATE_POOL_CAP
 
 
 async def test_min_interval_spacing(monkeypatch: pytest.MonkeyPatch) -> None:

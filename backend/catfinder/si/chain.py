@@ -26,6 +26,7 @@ from catfinder.si.priority import si_sort_key
 from catfinder.storage.writer import (
     SI_MAX_BYTES,
     ByteCeilingError,
+    incoming_path,
     next_si_ordinal,
     register_blob,
     write_bounded,
@@ -122,10 +123,11 @@ class SiChain:
         except UnsafeUrlError:
             return None
         folder = self._folder(article)
-        folder.mkdir(parents=True, exist_ok=True)
         ordinal = next_si_ordinal(ordinals)
         extension = self._extension(candidate)
         target = folder / f"si_{ordinal:02d}.{extension}"
+        tmp = incoming_path(self._output_root / "downloads")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
         try:
             async with safe_stream(
                 self._client, "GET", url, resolve=resolve_and_validate
@@ -133,23 +135,29 @@ class SiChain:
                 if response.status_code != 200:
                     return None
                 sha256, size = await write_bounded(
-                    response.aiter_bytes(), target, max_bytes=SI_MAX_BYTES
+                    response.aiter_bytes(), tmp, max_bytes=SI_MAX_BYTES
                 )
         except UnsafeUrlError:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             return None
         except ByteCeilingError:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             return None
 
         if sha256 in hashes:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             return None
 
-        result = self._validate(target.read_bytes(), candidate)
+        result = self._validate(tmp.read_bytes(), candidate)
         if not result.ok:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             return None
+
+        # Only materialise the article folder now that an SI file validated.
+        folder.mkdir(parents=True, exist_ok=True)
+        article.folder_name = folder.name
+        article.folder_path = str(folder)
+        tmp.replace(target)
 
         await register_blob(self._session, sha256, size_bytes=size, fmt=extension)
         ordinals.append(ordinal)
@@ -193,6 +201,4 @@ class SiChain:
         folder_name = article.folder_name or (
             article.doi.replace("/", "_") if article.doi else f"article-{article.id}"
         )
-        article.folder_name = folder_name
-        article.folder_path = str(self._output_root / "downloads" / folder_name)
         return self._output_root / "downloads" / folder_name

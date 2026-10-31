@@ -6,12 +6,25 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
+from ipaddress import ip_address
 from typing import Any
 
 import httpcore
 import httpx
 
 ResolveHost = Callable[[str], Awaitable[list[str]]]
+
+
+def _prefer_ipv4(ips: list[str]) -> list[str]:
+    """Order resolved IPs IPv4-first (stable within each family).
+
+    ``getaddrinfo`` commonly returns an AAAA record ahead of its A record
+    (RFC 6724). On hosts with a broken or absent IPv6 route, dialing that first
+    AAAA fails and — because we only ever dialed ``ips[0]`` — the whole request
+    surfaced as a transport error even though the A record was reachable.
+    Trying IPv4 first avoids that while still falling back to IPv6-only hosts.
+    """
+    return sorted(ips, key=lambda ip: 0 if ip_address(ip).version == 4 else 1)
 
 
 class _PinnedBackend(httpcore.AnyIOBackend):
@@ -35,7 +48,17 @@ class _PinnedBackend(httpcore.AnyIOBackend):
         socket_options: Iterable[Any] | None = None,
     ) -> Any:
         ips = await self._resolve_host(host)
-        return await super().connect_tcp(ips[0], port, timeout, local_address, socket_options)
+        last_exc: Exception | None = None
+        for ip in _prefer_ipv4(ips):
+            try:
+                return await super().connect_tcp(ip, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                # A single resolved address can be unreachable (e.g. an IPv6
+                # address on a v4-only network). Fall through to the next one.
+                last_exc = exc
+                continue
+        assert last_exc is not None  # `ips` is never empty (resolver raises)
+        raise last_exc
 
 
 class PinnedAsyncHTTPTransport(httpx.AsyncHTTPTransport):

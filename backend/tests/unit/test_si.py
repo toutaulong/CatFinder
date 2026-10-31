@@ -172,3 +172,28 @@ async def test_html_landing_relative_si_resolved(monkeypatch: pytest.MonkeyPatch
     assert len(result) == 1
     assert result[0].url == "https://example.com/files/si.zip"
     assert result[0].format_hint == "zip"
+
+
+async def test_si_failure_leaves_no_folder(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An SI download that fails validation must not leave an empty folder."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    with respx.mock:
+        respx.get("https://example.com/bad.pdf").mock(
+            return_value=httpx.Response(200, text="<html><body>not a pdf</body></html>")
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/no-si-folder")
+            chain = SiChain(
+                session,
+                httpx.AsyncClient(),
+                output_root=tmp_path,
+                stages=[FakeStage([_candidate("https://example.com/bad.pdf")])],
+            )
+            await chain.run(article)
+            await session.commit()
+            assert article.si_status == SiStatus.NONE_FOUND.value
+            assert article.folder_path is None
+            assert not (tmp_path / "downloads" / "10.1_no-si-folder").exists()
+            assert list((tmp_path / "downloads").glob(".incoming-*")) == []

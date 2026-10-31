@@ -32,6 +32,20 @@ def effective_interval(global_delay_ms: int, min_interval_ms: int) -> int:
 
 
 CANDIDATE_POOL_CAP = 5000
+DISCOVERY_POOL_MULTIPLIER = 20
 MAX_FAILED_ATTEMPTS_FACTOR = 3
 DISK_FLOOR_BYTES = 2 * 1024**3
 UI_THROTTLE_EVENTS_PER_SEC = 5
+
+
+def candidate_pool_cap(limit_count: int | None) -> int:
+    """How many candidates discovery should persist for a download target.
+
+    The pool oversamples the download target by ``DISCOVERY_POOL_MULTIPLIER``
+    because a bot-walled/paywalled corpus yields well under 100%, but it never
+    exceeds the §12 guardrail. ``None`` (unlimited target) is bounded by the
+    cap rather than left unbounded.
+    """
+    if limit_count is None:
+        return CANDIDATE_POOL_CAP
+    return min(limit_count * DISCOVERY_POOL_MULTIPLIER, CANDIDATE_POOL_CAP)

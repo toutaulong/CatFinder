@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from catfinder import logging as catlogger
 from catfinder.config import PLACEHOLDER_CONTACT_EMAIL, Config, validate_email
 from catfinder.core.event_broker import EventBroker
-from catfinder.core.limits import DISK_FLOOR_BYTES
+from catfinder.core.limits import DISK_FLOOR_BYTES, candidate_pool_cap
 from catfinder.core.ratelimit import CircuitBreaker, RateLimiter
 from catfinder.core.runs import RunManager, RunState
 from catfinder.core.scoring import SCORING_VERSION, ScoringWeights, score_article
@@ -521,12 +521,12 @@ class Pipeline:
                 )
             ) or 0
             limit = self._cfg.task.limit_count
-            persist_cap = (limit * 20) if limit is not None else None
+            persist_cap = candidate_pool_cap(limit)
             doi_to_article: dict[str, Article] = {}
             for article in merged:
                 if article.doi in known_dois:
                     continue
-                if persist_cap is not None and existing + len(doi_to_article) >= persist_cap:
+                if existing + len(doi_to_article) >= persist_cap:
                     break
                 row = self._to_article(article)
                 session.add(row)
@@ -667,7 +667,7 @@ class Pipeline:
         downloaded_this_run = 0
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.9 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.10 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:

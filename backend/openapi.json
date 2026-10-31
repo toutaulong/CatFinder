@@ -2962,7 +2962,7 @@
   },
   "info": {
     "title": "CatFinder",
-    "version": "0.1.9"
+    "version": "0.1.10"
   },
   "openapi": "3.1.0",
   "paths": {

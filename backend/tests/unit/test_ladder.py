@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from catfinder.db.ddl import migrate
 from catfinder.db.models import Article, Task
 from catfinder.db.session import create_engine, create_sessionmaker
-from catfinder.enums import DownloadStatus, ReviewStatus
+from catfinder.enums import DownloadStatus, FetchOutcome, ReviewStatus
 from catfinder.retrieval import ladder as ladder_module
 from catfinder.retrieval.candidates import FetchCandidate as Candidate
 from catfinder.retrieval.ladder import Ladder, TerminalState, transition_terminal
@@ -72,6 +72,23 @@ def test_transition_terminal() -> None:
         transition_terminal(main_files=1, si_files=0, advertised_si=1)
         == TerminalState.SI_UNRESOLVED
     )
+
+
+def test_blocked_as_expected() -> None:
+    classify = Ladder._blocked_as_expected
+    assert classify([]) is False
+    # A single hard block (challenge/declared/plain 403) is blocked.
+    assert classify([FetchOutcome.CHALLENGE]) is True
+    assert classify([FetchOutcome.DECLARED_BLOCKED]) is True
+    assert classify([FetchOutcome.BLOCKED]) is True
+    # A hard block plus a benign OA 404 is still blocked, not failed.
+    assert classify([FetchOutcome.CHALLENGE, FetchOutcome.NOT_FOUND]) is True
+    # A 404 alone (no hard block) is not blocked.
+    assert classify([FetchOutcome.NOT_FOUND]) is False
+    # An actionable failure downgrades the article to failed even beside a block.
+    assert classify([FetchOutcome.CHALLENGE, FetchOutcome.INVALID_CONTENT]) is False
+    assert classify([FetchOutcome.CHALLENGE, FetchOutcome.NETWORK_ERROR]) is False
+    assert classify([FetchOutcome.CHALLENGE, FetchOutcome.TIMEOUT]) is False
 
 
 async def test_ladder_success(
@@ -403,3 +420,34 @@ async def test_ladder_unsafe_url_source_does_not_block_others(
             await session.commit()
             assert article.download_status == DownloadStatus.DOWNLOADED.value
             assert article.retrieval_source == "fake"
+
+
+async def test_ladder_failure_leaves_no_folder(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed article must not leave an empty downloads folder behind."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    with respx.mock:
+        respx.get("https://example.com/html.pdf").mock(
+            return_value=httpx.Response(200, text="<html><body>paywall</body></html>")
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/no-folder")
+            source = FakeSource(
+                [
+                    Candidate(
+                        source="fake",
+                        adapter_id="fake",
+                        route_id="r",
+                        url="https://example.com/html.pdf",
+                        format_hint="pdf",
+                    )
+                ]
+            )
+            ladder = Ladder(session, httpx.AsyncClient(), output_root=tmp_path, sources=[source])
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.FAILED.value
+            assert article.folder_path is None
+            assert not (tmp_path / "downloads" / "10.1_no-folder").exists()
+            assert list((tmp_path / "downloads").glob(".incoming-*")) == []

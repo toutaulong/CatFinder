@@ -4,6 +4,22 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.10 — retrieval resilience fixes
+
+- DNS-pinning transport prefers IPv4 and falls back across every resolved
+  address instead of dialing only the first one, fixing intermittent transport
+  errors on hosts with a broken IPv6 route.
+- Broaden blocked classification: an article whose routes are all hard blocks
+  (bot challenge, declarative publisher skip, paywall, robots denial, or a
+  plain 403) — plus at most a benign OA 404 — is recorded `blocked` rather than
+  `failed`.
+- Downloads are staged to a temp file and moved into the article folder only
+  after validation, so failed or blocked articles no longer leave empty
+  `downloads/` folders behind.
+- The discovery candidate pool is now bounded by the §12 `candidate_pool_cap`
+  (5000) with a named oversampling multiplier, instead of a hardcoded
+  `limit × 20` (which also left `limit_count = null` unbounded).
+
 ## 0.1.9 — retrieval: download-target limit & recency ordering
 
 - `limit_count` is now a download target: discovery persists a larger candidate

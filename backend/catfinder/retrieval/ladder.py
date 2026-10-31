@@ -30,7 +30,13 @@ from catfinder.retrieval.url_safety import (
     validate_url,
 )
 from catfinder.retrieval.validate import validate_jats, validate_pdf
-from catfinder.storage.writer import MAIN_MAX_BYTES, ByteCeilingError, register_blob, write_bounded
+from catfinder.storage.writer import (
+    MAIN_MAX_BYTES,
+    ByteCeilingError,
+    incoming_path,
+    register_blob,
+    write_bounded,
+)
 
 # Per-candidate download budget (in addition to the client's 30s per-chunk
 # read timeout) so a slow-dribbling publisher cannot stall a route forever.
@@ -89,6 +95,24 @@ class MainSource(Protocol):
     async def collect_main(
         self, article: Article, client: httpx.AsyncClient
     ) -> list[Candidate]: ...
+
+
+# Route outcomes that indicate the publisher/route is intentionally not
+# accessible to us (bot wall, entitlement gate, robots exclusion, plain 403).
+_HARD_BLOCK_OUTCOMES = frozenset(
+    {
+        FetchOutcome.CHALLENGE,
+        FetchOutcome.DECLARED_BLOCKED,
+        FetchOutcome.PAYWALLED,
+        FetchOutcome.ROBOTS_DENIED,
+        FetchOutcome.BLOCKED,
+    }
+)
+
+# "Benign absence" outcomes: the OA location simply had no PDF. These do not
+# indicate our retrieval was wrong, so a 404 alongside a hard block still
+# counts as blocked rather than failed.
+_BENIGN_ABSENCE_OUTCOMES = frozenset({FetchOutcome.NOT_FOUND})
 
 
 class Ladder:
@@ -168,7 +192,7 @@ class Ladder:
         if main_fmt is not None:
             article.download_status = DownloadStatus.DOWNLOADED.value
             article.downloaded_at = utc_now()
-        elif self._all_blocked(outcomes):
+        elif self._blocked_as_expected(outcomes):
             reason = (
                 FailReason.CHALLENGE_PAGE.value
                 if any(o is FetchOutcome.CHALLENGE for o in outcomes)
@@ -227,7 +251,6 @@ class Ladder:
             return FetchOutcome.DECLARED_BLOCKED, None
 
         target = self._target_path(article)
-        target.parent.mkdir(parents=True, exist_ok=True)
 
         tried: set[str] = set()
         # The candidate's own URL carries its API-key headers; derived URLs
@@ -266,7 +289,6 @@ class Ladder:
             break
         if stored_fmt == "jats":
             return FetchOutcome.SUCCESS, "jats"
-        target.unlink(missing_ok=True)
         return outcome, None
 
     async def _try_url(
@@ -278,7 +300,12 @@ class Ladder:
         target: Path,
         headers: dict[str, str] | None,
     ) -> tuple[FetchOutcome, str | None, str | None]:
-        """Download ``url`` to ``target``; return (outcome, html_or_None, stored_fmt)."""
+        """Download ``url`` to a staging file, then move it into ``target`` on success.
+
+        Returns ``(outcome, html_or_None, stored_fmt)``.
+        """
+        tmp = incoming_path(self._output_root / "downloads")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
         try:
             validate_url(url)
             await resolve_and_validate(url)
@@ -317,10 +344,10 @@ class Ladder:
                 try:
                     async with asyncio.timeout(_DOWNLOAD_TIMEOUT_S):
                         sha256, size = await write_bounded(
-                            response.aiter_bytes(), target, max_bytes=MAIN_MAX_BYTES
+                            response.aiter_bytes(), tmp, max_bytes=MAIN_MAX_BYTES
                         )
                 except TimeoutError:
-                    target.unlink(missing_ok=True)
+                    tmp.unlink(missing_ok=True)
                     await self._record_attempt(
                         article,
                         model_candidate,
@@ -333,7 +360,7 @@ class Ladder:
                     )
                     return FetchOutcome.TIMEOUT, None, None
         except UnsafeUrlError as exc:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             await self._record_attempt(
                 article,
                 model_candidate,
@@ -346,7 +373,7 @@ class Ladder:
             )
             return FetchOutcome.BLOCKED, None, None
         except httpx.RequestError as exc:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             await self._record_attempt(
                 article,
                 model_candidate,
@@ -360,7 +387,7 @@ class Ladder:
             )
             return FetchOutcome.NETWORK_ERROR, None, None
         except ByteCeilingError:
-            target.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
             await self._record_attempt(
                 article,
                 model_candidate,
@@ -371,12 +398,13 @@ class Ladder:
             )
             return FetchOutcome.INVALID_CONTENT, None, None
 
-        data = target.read_bytes()
+        data = tmp.read_bytes()
         result = validate_pdf(data)
         if not result.ok:
             # JATS XML full-text fallback: publisher TDM APIs return XML, not a
             # PDF. Store the XML as the main artifact when it is valid JATS.
             if validate_jats(data).ok:
+                self._place(tmp, target)
                 await self._store_main(
                     article,
                     candidate,
@@ -392,6 +420,7 @@ class Ladder:
             html = None
             if result.fail_reason == FailReason.HTML_INSTEAD_OF_PDF.value:
                 html = data.decode("utf-8", errors="replace")
+            tmp.unlink(missing_ok=True)
             await self._record_attempt(
                 article,
                 model_candidate,
@@ -402,6 +431,7 @@ class Ladder:
             )
             return FetchOutcome.INVALID_CONTENT, html, None
 
+        self._place(tmp, target)
         await self._store_main(
             article, candidate, model_candidate, url, final_url, sha256, size, "pdf", target
         )
@@ -427,6 +457,10 @@ class Ladder:
         final_path = target.with_name(filename)
         if final_path != target:
             target.replace(final_path)
+        # The folder only materialises now, on a validated artifact, so a
+        # failed or blocked article never leaves an empty directory behind.
+        article.folder_name = target.parent.name
+        article.folder_path = str(target.parent)
         await register_blob(
             self._session,
             sha256,
@@ -481,11 +515,18 @@ class Ladder:
             await self._session.delete(row)
 
     @staticmethod
-    def _all_blocked(outcomes: list[FetchOutcome]) -> bool:
-        """True when every route attempt was blocked as expected (no genuine failure)."""
+    def _blocked_as_expected(outcomes: list[FetchOutcome]) -> bool:
+        """True when the article was blocked as expected rather than genuinely failed.
+
+        A hard block only degrades to ``failed`` when some route produced an
+        actionable failure we can fix or retry (invalid content, network
+        error, timeout, throttling). A benign 404 from an OA mirror does not.
+        """
         if not outcomes:
             return False
-        return all(o in (FetchOutcome.CHALLENGE, FetchOutcome.DECLARED_BLOCKED) for o in outcomes)
+        if not any(o in _HARD_BLOCK_OUTCOMES for o in outcomes):
+            return False
+        return all(o in _HARD_BLOCK_OUTCOMES or o in _BENIGN_ABSENCE_OUTCOMES for o in outcomes)
 
     async def _read_body_hint(self, response: httpx.Response) -> str | None:
         """Read a bounded prefix of a non-200 body to classify bot challenges."""
@@ -548,6 +589,9 @@ class Ladder:
         folder_name = article.folder_name or (
             article.doi.replace("/", "_") if article.doi else f"article-{article.id}"
         )
-        article.folder_name = folder_name
-        article.folder_path = str(self._output_root / "downloads" / folder_name)
         return self._output_root / "downloads" / folder_name / "article.pdf"
+
+    def _place(self, tmp: Path, target: Path) -> None:
+        """Materialise the article folder and move a validated staging file into it."""
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp.replace(target)

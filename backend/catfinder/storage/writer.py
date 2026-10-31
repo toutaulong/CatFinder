@@ -9,6 +9,7 @@ import hashlib
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +24,17 @@ class ByteCeilingError(ValidationError):
     """The stream exceeded its configured byte ceiling before completion."""
 
     code = "byte_ceiling_exceeded"
+
+
+def incoming_path(downloads_root: Path) -> Path:
+    """Return a unique staging path inside ``downloads_root`` for a pending download.
+
+    Downloads are staged here and only moved into their article folder after the
+    bytes are validated, so a failed or blocked article never leaves an empty
+    directory behind. ``downloads_root`` must live on the same volume as the
+    final article folders so the move is an atomic rename.
+    """
+    return downloads_root / f".incoming-{uuid4().hex}"
 
 
 async def write_bounded(
