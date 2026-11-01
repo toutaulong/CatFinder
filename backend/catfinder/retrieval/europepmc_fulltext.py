@@ -5,12 +5,23 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import httpx
 
 from catfinder.db.models import Article
 from catfinder.retrieval.candidates import FetchCandidate
 
 _MANUSCRIPT_FIELDS = ("authMan", "epmcAuthMan", "nihAuthMan")
+
+# Hosts that serve full text directly (no publisher bot wall); preferred over
+# publisher-hosted PDF URLs, which are frequently Cloudflare-challenged.
+_MIRROR_HOSTS = ("europepmc.org", "ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov")
+
+
+def _is_mirror_host(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in _MIRROR_HOSTS)
 
 
 class EuropePmcSource:
@@ -59,6 +70,7 @@ class EuropePmcSource:
                         format_hint="pdf",
                         version_type=self._version(item, has_pdf),
                         license_raw=self._license(item),
+                        priority=10 if _is_mirror_host(url) else 0,
                         discovered_from=[
                             {
                                 "source": self.source,

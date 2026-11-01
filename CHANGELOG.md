@@ -4,6 +4,17 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.11 — OA-mirror retrieval & task defaults
+
+- Prefer repository/mirror-hosted full-text URLs (PMC, Europe PMC, institutional
+  repositories) over publisher-hosted URLs, which are usually bot-walled.
+- Classify the NCBI PMC proof-of-work interstitial (and similar JS challenge
+  pages) as a bot challenge, so those articles are recorded `blocked`
+  (`challenge_page`) instead of `failed`.
+- Update the PMC idconv endpoint to its current URL.
+- Default the New-task request delay to 5000 ms and "Open-access only" to
+  checked.
+
 ## 0.1.10 — retrieval resilience fixes
 
 - DNS-pinning transport prefers IPv4 and falls back across every resolved

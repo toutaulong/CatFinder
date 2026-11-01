@@ -13,7 +13,7 @@ from catfinder.db.models import Article
 from catfinder.retrieval.candidates import FetchCandidate
 from catfinder.retrieval.url_safety import UnsafeUrlError, resolve_and_validate, safe_get
 
-_IDCONV_URL = "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
+_IDCONV_URL = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
 _PDF_URL = "https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/pdf/"
 
 

@@ -17,7 +17,7 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
   const [name, setName] = useState("");
   const [profile, setProfile] = useState("literature_archive");
   const [keywords, setKeywords] = useState("");
-  const [oaOnly, setOaOnly] = useState(false);
+  const [oaOnly, setOaOnly] = useState(true);
   const [excludeDatasets, setExcludeDatasets] = useState(true);
   const [discovery, setDiscovery] = useState<string[]>(DISCOVERY_DEFAULT);
   const [retrieval, setRetrieval] = useState<string[]>(RETRIEVAL_DEFAULT);
@@ -27,7 +27,7 @@ export function NewTaskPage({ onCreated }: NewTaskPageProps) {
   const [ignoreMetric, setIgnoreMetric] = useState(false);
   const [weightCitations, setWeightCitations] = useState("0.19");
   const [ignoreCitations, setIgnoreCitations] = useState(false);
-  const [delayMs, setDelayMs] = useState("0");
+  const [delayMs, setDelayMs] = useState("5000");
   const [limitCount, setLimitCount] = useState("");
   const [datasetExport, setDatasetExport] = useState(false);
   const [exportScope, setExportScope] = useState("downloaded");

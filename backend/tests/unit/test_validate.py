@@ -50,6 +50,11 @@ def test_looks_like_bot_challenge() -> None:
     assert looks_like_bot_challenge(None, "<html>Just a moment...</html>") is True
     assert looks_like_bot_challenge(None, "<html>challenges.cloudflare.com</html>") is True
     assert looks_like_bot_challenge(None, "<html>captcha required</html>") is True
+    assert (
+        looks_like_bot_challenge(None, "<html><title>Preparing to download ...</title></html>")
+        is True
+    )
+    assert looks_like_bot_challenge(None, "const POW_CHALLENGE = 'x'") is True
     assert looks_like_bot_challenge(None, "<html>access denied</html>") is False
     assert looks_like_bot_challenge(None, None) is False
 

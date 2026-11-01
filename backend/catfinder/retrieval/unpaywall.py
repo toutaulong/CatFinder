@@ -85,5 +85,8 @@ class UnpaywallSource:
             format_hint="pdf" if direct else None,
             version_type=version,
             license_raw=license_raw,
+            # Repository-hosted copies (PMC, institutional repos, arXiv, Zenodo)
+            # are static-HTTP downloadable; publisher PDFs are usually bot-walled.
+            priority=10 if location.get("host_type") == "repository" else 0,
             discovered_from=[{"source": self.source, "host_type": location.get("host_type")}],
         )

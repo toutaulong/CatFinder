@@ -2414,7 +2414,7 @@
             "type": "boolean"
           },
           "delay_ms": {
-            "default": 0,
+            "default": 5000,
             "title": "Delay Ms",
             "type": "integer"
           },
@@ -2962,7 +2962,7 @@
   },
   "info": {
     "title": "CatFinder",
-    "version": "0.1.10"
+    "version": "0.1.11"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -29,7 +29,7 @@ from catfinder.retrieval.url_safety import (
     safe_stream,
     validate_url,
 )
-from catfinder.retrieval.validate import validate_jats, validate_pdf
+from catfinder.retrieval.validate import looks_like_bot_challenge, validate_jats, validate_pdf
 from catfinder.storage.writer import (
     MAIN_MAX_BYTES,
     ByteCeilingError,
@@ -420,6 +420,19 @@ class Ladder:
             html = None
             if result.fail_reason == FailReason.HTML_INSTEAD_OF_PDF.value:
                 html = data.decode("utf-8", errors="replace")
+                # A 200 HTML body that is actually a bot challenge (Cloudflare,
+                # NCBI proof-of-work, CAPTCHA) is a block, not a broken PDF URL.
+                if looks_like_bot_challenge(None, html):
+                    tmp.unlink(missing_ok=True)
+                    await self._record_attempt(
+                        article,
+                        model_candidate,
+                        candidate,
+                        blocking.BlockInfo(
+                            outcome=FetchOutcome.CHALLENGE, block_reason_code="bot_challenge"
+                        ),
+                    )
+                    return FetchOutcome.CHALLENGE, None, None
             tmp.unlink(missing_ok=True)
             await self._record_attempt(
                 article,

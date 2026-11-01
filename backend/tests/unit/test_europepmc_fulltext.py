@@ -80,3 +80,32 @@ async def test_doi_not_treated_as_url() -> None:
         }
     )
     assert result == []
+
+
+async def test_mirror_host_gets_priority() -> None:
+    result = await _collect(
+        {
+            "resultList": {
+                "result": [
+                    {
+                        "hasPDF": "Y",
+                        "fullTextUrlList": {
+                            "fullTextUrl": [
+                                {
+                                    "documentStyle": "pdf",
+                                    "url": "https://onlinelibrary.wiley.com/a.pdf",
+                                },
+                                {
+                                    "documentStyle": "pdf",
+                                    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/pdf/",
+                                },
+                            ]
+                        },
+                    }
+                ]
+            }
+        }
+    )
+    by_url = {c.url: c.priority for c in result}
+    assert by_url["https://pmc.ncbi.nlm.nih.gov/articles/PMC1/pdf/"] == 10
+    assert by_url["https://onlinelibrary.wiley.com/a.pdf"] == 0

@@ -53,6 +53,12 @@ _BOT_CHALLENGE_BODY_MARKERS = (
     "enable javascript and cookies to continue",
     "attention required",
     "captcha",
+    # NCBI PMC proof-of-work interstitial (served at /pdf/ for non-browser
+    # clients): an HTML page that computes a JS proof-of-work before releasing
+    # the PDF, rather than the PDF itself.
+    "preparing to download",
+    "cloudpmc-viewer-pow",
+    "pow_challenge",
 )
 
 

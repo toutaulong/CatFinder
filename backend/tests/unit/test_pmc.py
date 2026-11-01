@@ -20,7 +20,7 @@ async def _collect(monkeypatch, data, *, status: int = 200) -> list:
     monkeypatch.setattr("catfinder.retrieval.pmc.resolve_and_validate", _fake_resolve)
     source = PmcSource("tester@example.com")
     with respx.mock:
-        respx.get(url__regex=r"https://www\.ncbi\.nlm\.nih\.gov/pmc/utils/idconv/.*").mock(
+        respx.get(url__regex=r"https://pmc\.ncbi\.nlm\.nih\.gov/tools/idconv/.*").mock(
             return_value=httpx.Response(status, json=data)
         )
         async with httpx.AsyncClient() as client:

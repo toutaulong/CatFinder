@@ -91,7 +91,7 @@ PROFILES: dict[str, dict[str, object]] = {
 DEFAULTS: dict[str, object] = {
     "log_level": "info",
     "prevent_sleep": True,
-    "delay_ms": 0,
+    "delay_ms": 5000,
     "storage_mode": "link",
     "export_scope": "downloaded",
     "discovery_source_order": list(DEFAULT_DISCOVERY_ORDER),
@@ -138,7 +138,7 @@ class TaskConfig(BaseModel):
     weight_age: float | None = None
     weight_metric: float | None = None
     weight_citations: float | None = None
-    delay_ms: int = 0
+    delay_ms: int = 5000
     limit_count: int | None = None
     dataset_export: bool = False
     export_scope: str = "downloaded"

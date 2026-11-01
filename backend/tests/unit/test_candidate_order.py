@@ -57,3 +57,11 @@ def test_order_rules() -> None:
     assert ordered[1] is c4  # HTTPS before HTTP
     assert ordered[2] is c3  # preprint after published
     assert ordered[3] is c2  # core ranks after openalex
+
+
+def test_order_prefers_higher_priority_within_source() -> None:
+    repo = _c(url="https://example.com/repo.pdf", priority=10)
+    publisher = _c(url="https://example.com/pub.pdf", priority=0)
+    ordered = order([publisher, repo], ["openalex"])
+    assert ordered[0] is repo
+    assert ordered[1] is publisher

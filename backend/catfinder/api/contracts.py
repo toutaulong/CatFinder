@@ -58,7 +58,7 @@ class TaskConfigSnapshot(_SnakeModel):
     weight_age: float | None = None
     weight_metric: float | None = None
     weight_citations: float | None = None
-    delay_ms: int = 0
+    delay_ms: int = 5000
     limit_count: int | None = None
     dataset_export: bool = False
     export_scope: str = "downloaded"

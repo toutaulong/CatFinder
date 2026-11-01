@@ -334,6 +334,37 @@ async def test_ladder_exhaustion(
             assert article.fail_reason == "all_eligible_main_routes_exhausted"
 
 
+async def test_ladder_pow_challenge_classified_blocked(
+    session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 200 HTML proof-of-work page is a bot challenge, not a failed download."""
+    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    with respx.mock:
+        respx.get("https://example.com/pow.pdf").mock(
+            return_value=httpx.Response(
+                200, text="<html><title>Preparing to download ...</title></html>"
+            )
+        )
+        async with session_factory() as session:
+            article = await _article(session, "10.1/pow")
+            source = FakeSource(
+                [
+                    Candidate(
+                        source="fake",
+                        adapter_id="fake",
+                        route_id="r",
+                        url="https://example.com/pow.pdf",
+                        format_hint="pdf",
+                    )
+                ]
+            )
+            ladder = Ladder(session, httpx.AsyncClient(), output_root=tmp_path, sources=[source])
+            await ladder.retrieve(article)
+            await session.commit()
+            assert article.download_status == DownloadStatus.BLOCKED.value
+            assert article.fail_reason == "challenge_page"
+
+
 async def test_ladder_transport_error_records_failed_attempt(
     session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

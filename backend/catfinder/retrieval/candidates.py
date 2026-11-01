@@ -103,6 +103,7 @@ def order(candidates: list[FetchCandidate], source_order: Sequence[str]) -> list
         url = normalize_url(candidate.url) if candidate.url else ""
         return (
             source_rank.get(candidate.source, len(source_order)),
+            -candidate.priority,
             _VERSION_RANK.get(candidate.version_type or "unknown", 4),
             0 if _is_direct_pdf(candidate) else 1,
             0 if (candidate.url or "").startswith("https://") else 1,

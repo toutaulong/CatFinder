@@ -80,3 +80,18 @@ async def test_all_locations_iterated() -> None:
 
 async def test_404_no_candidates() -> None:
     assert await _collect({}, status=404) == []
+
+
+async def test_repository_location_gets_priority() -> None:
+    result = await _collect(
+        {
+            "is_oa": True,
+            "oa_locations": [
+                {"url_for_pdf": "https://publisher.example/a.pdf", "host_type": "publisher"},
+                {"url_for_pdf": "https://repo.example/b.pdf", "host_type": "repository"},
+            ],
+        }
+    )
+    by_url = {c.url: c.priority for c in result}
+    assert by_url["https://repo.example/b.pdf"] == 10
+    assert by_url["https://publisher.example/a.pdf"] == 0
