@@ -124,6 +124,8 @@ class UserConfig(BaseModel):
     output_root: Path | None = None
     log_level: str = "info"
     prevent_sleep: bool = True
+    fullscreen: bool = True
+    display_introduction: bool = False
 
 
 class TaskConfig(BaseModel):

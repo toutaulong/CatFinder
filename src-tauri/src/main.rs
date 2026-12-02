@@ -21,10 +21,26 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Geometry is remembered; fullscreen and visibility are NOT, so
+                // the persisted "open in fullscreen" preference and the splash
+                // -> main reveal always win over the last window state.
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
         .manage(AppState::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            let started_at = std::time::Instant::now();
+
+            // Persisted fullscreen preference, applied after the window is shown
+            // (set_fullscreen on a hidden window is unreliable, especially on macOS).
+            let mut fullscreen_pref: Option<bool> = None;
 
             // Startup is best-effort: a failure is surfaced to the webview via
             // the startup_error command rather than panicking into a hidden
@@ -65,14 +81,27 @@ fn main() {
                     let state = app.state::<AppState>();
                     *state.prevent_sleep.blocking_lock() = settings.prevent_sleep;
                     *state.output_root.blocking_lock() = settings.output_root;
+                    fullscreen_pref = Some(settings.fullscreen);
                 }
 
                 Ok(())
             })();
 
-            // Reveal the window regardless; the webview shows any startup error.
+            // Keep the splash visible for at least ~2s (1s hold + 0.5s zoom +
+            // 0.5s hold), then close it and reveal the main window.
+            const SPLASH_MIN_MS: u64 = 2000;
+            let elapsed_ms = started_at.elapsed().as_millis() as u64;
+            if elapsed_ms < SPLASH_MIN_MS {
+                std::thread::sleep(std::time::Duration::from_millis(SPLASH_MIN_MS - elapsed_ms));
+            }
+            if let Some(splash) = app.get_webview_window("splash") {
+                let _ = splash.close();
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
+                if let Some(fullscreen) = fullscreen_pref {
+                    let _ = window.set_fullscreen(fullscreen);
+                }
             }
 
             match startup {
@@ -107,6 +136,12 @@ fn main() {
             lifecycle::set_output_root,
             lifecycle::startup_error,
             lifecycle::restart,
+            window::set_fullscreen,
+            window::toggle_fullscreen,
+            window::is_fullscreen,
+            window::minimize_window,
+            window::toggle_maximize,
+            window::close_window,
         ])
         .on_window_event(window::on_window_event)
         .build(tauri::generate_context!())

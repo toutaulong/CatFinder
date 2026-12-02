@@ -146,6 +146,7 @@ pub async fn health_ok(h: &Handshake) -> Result<(), HealthError> {
 #[derive(Debug)]
 pub struct ShellSettings {
     pub prevent_sleep: bool,
+    pub fullscreen: bool,
     pub output_root: Option<String>,
 }
 
@@ -165,6 +166,10 @@ pub async fn fetch_settings(h: &Handshake) -> Result<ShellSettings, ()> {
     Ok(ShellSettings {
         prevent_sleep: value
             .get("prevent_sleep")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true),
+        fullscreen: value
+            .get("fullscreen")
             .and_then(|v| v.as_bool())
             .unwrap_or(true),
         output_root: value

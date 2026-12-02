@@ -3,12 +3,12 @@
 
 import { expect, type Page } from "@playwright/test";
 
-/** Complete first-run so the app transitions to the New task screen. */
+/** Complete the Introduction (first run) so the app transitions to Configuration. */
 export async function completeFirstRun(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.getByText("First-run setup")).toBeVisible();
-  await page.getByLabel("Contact email").fill("researcher@example.com");
-  await page.getByLabel(/I understand the licence and content-rights notice/).check();
-  await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page.getByRole("heading", { name: "New task" })).toBeVisible();
+  await expect(page.getByText("A free software tool")).toBeVisible();
+  await page.getByLabel("Email").fill("researcher@example.com");
+  await page.getByRole("button", { name: "Save credentials" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Configuration" })).toBeVisible();
 }

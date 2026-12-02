@@ -37,6 +37,8 @@ def test_settings_redacts_credentials(client) -> None:
     assert set(settings) == {
         "log_level",
         "prevent_sleep",
+        "fullscreen",
+        "display_introduction",
         "configured",
         "output_root",
         "credentials_configured",

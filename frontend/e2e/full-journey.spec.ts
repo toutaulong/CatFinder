@@ -25,42 +25,33 @@ test("full journey: first-run through every screen", async ({ page }) => {
     void route.continue();
   });
 
-  // 1. First-run.
+  // 1. Introduction -> Configuration.
   await completeFirstRun(page);
 
-  // 2. New task — clear discovery/retrieval sources so the run is hermetic.
-  await page.getByLabel("Task name").fill("E2E task");
-  await page.getByLabel(/Keywords/).fill("photocatalysis");
+  // 2. Configuration — clear discovery/retrieval sources so the run is hermetic.
+  await page.getByLabel("Name").fill("E2E task");
+  await page.getByLabel("Keywords").fill("photocatalysis");
+  await page.getByRole("button", { name: "Extended" }).click();
   await page.getByRole("button", { name: "Clear Discovery sources" }).click();
   await page.getByRole("button", { name: "Clear Retrieval sources" }).click();
-  await page.getByRole("button", { name: "Create task" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
 
-  // 3. Run monitor: select the task (index 1 = first non-placeholder option) and start.
-  await page.getByRole("button", { name: "Run" }).click();
+  // 3. New run: select the task (index 1 = first non-placeholder option) and start.
+  await page.getByRole("button", { name: "New run" }).click();
   await page.getByLabel("Task").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Start run" }).click();
   await expect(page.getByText(/Run \d+/)).toBeVisible();
 
-  // 4. Results: empty is an explicit state (no articles were discovered).
+  // 4. Results: empty states are explicit (no articles; review queue empty).
   await page.getByRole("button", { name: "Results" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Results" }).or(page.getByText("No articles yet.")),
-  ).toBeVisible();
+  await expect(page.getByText("No articles yet.")).toBeVisible();
+  await expect(page.getByText("Review queue is empty.")).toBeVisible();
 
-  // 5. Review: empty queue is an explicit state.
-  await page.getByRole("button", { name: "Review" }).click();
-  await expect(
-    page
-      .getByRole("heading", { name: /Review queue/ })
-      .or(page.getByText("Review queue is empty.")),
-  ).toBeVisible();
-
-  // 6. Settings: presets section + disabled official_PC.
+  // 5. Settings: presets section is present.
   await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByText("Presets")).toBeVisible();
-  await expect(page.getByRole("listitem").getByText("official_PC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Presets" })).toBeVisible();
 
-  // 7. About: exact identity line.
+  // 6. About: exact identity line.
   await page.getByRole("button", { name: "About" }).click();
   await expect(page.getByText("Copyright © 2026 Artem Kosianchuk")).toBeVisible();
 

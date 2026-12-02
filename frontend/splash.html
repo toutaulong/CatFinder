@@ -1,0 +1,55 @@
+<!-- SPDX-FileCopyrightText: 2026 Artem Kosianchuk -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CatFinder</title>
+    <style>
+      @font-face {
+        font-family: "Catalytica";
+        src: url("/CatalyticaFont.otf") format("opentype");
+        font-display: swap;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #17242a;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .wordmark {
+        font-family: "Catalytica", "Calibri", sans-serif;
+        color: #e3c677;
+        font-size: 72px;
+        letter-spacing: 0.12em;
+        animation: approach 0.6s ease-out 0.8s both;
+      }
+      @keyframes approach {
+        from {
+          transform: scale(0.82);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wordmark {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wordmark">CatFinder</div>
+  </body>
+</html>

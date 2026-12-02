@@ -54,6 +54,8 @@ def _user_to_dict(user: UserConfig) -> dict[str, object]:
         "output_root": str(user.output_root) if user.output_root else None,
         "log_level": user.log_level,
         "prevent_sleep": user.prevent_sleep,
+        "fullscreen": user.fullscreen,
+        "display_introduction": user.display_introduction,
     }
 
 
@@ -74,6 +76,8 @@ def _settings_response(user: UserConfig) -> SettingsResponse:
     return SettingsResponse(
         log_level=user.log_level,
         prevent_sleep=user.prevent_sleep,
+        fullscreen=user.fullscreen,
+        display_introduction=user.display_introduction,
         configured=is_configured(user),
         output_root=str(user.output_root) if user.output_root else None,
         credentials_configured={
@@ -106,6 +110,10 @@ async def patch_settings(patch: SettingsPatch, request: Request) -> SettingsResp
         user.log_level = patch.log_level
     if patch.prevent_sleep is not None:
         user.prevent_sleep = patch.prevent_sleep
+    if patch.fullscreen is not None:
+        user.fullscreen = patch.fullscreen
+    if patch.display_introduction is not None:
+        user.display_introduction = patch.display_introduction
     provided = patch.model_fields_set
     if "core_api_key" in provided:
         user.core_api_key = SecretStr(patch.core_api_key) if patch.core_api_key else None

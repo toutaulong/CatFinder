@@ -17,8 +17,8 @@ from catfinder.db.ddl import migrate
 from catfinder.db.models import Article, ArticleFile, Task
 from catfinder.db.session import create_engine, create_sessionmaker
 from catfinder.enums import FileRole, SiStatus
-from catfinder.retrieval import ladder as ladder_module
 from catfinder.retrieval.candidates import FetchCandidate
+from catfinder.si import chain as chain_module
 from catfinder.si.chain import SiChain
 from catfinder.si.priority import si_sort_key
 
@@ -92,7 +92,7 @@ def test_si_priority() -> None:
 async def test_target_limit_partial(
     session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    monkeypatch.setattr(chain_module, "resolve_and_validate", _fake_resolve)
     candidates = [_candidate(f"https://example.com/si{i}.pdf") for i in range(4)]
     with respx.mock:
         for i, c in enumerate(candidates):
@@ -114,7 +114,7 @@ async def test_target_limit_partial(
 async def test_duplicate_hash_no_second_ordinal(
     session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    monkeypatch.setattr(chain_module, "resolve_and_validate", _fake_resolve)
     candidates = [
         _candidate("https://example.com/dup1.pdf"),
         _candidate("https://example.com/dup2.pdf"),
@@ -178,7 +178,7 @@ async def test_si_failure_leaves_no_folder(
     session_factory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An SI download that fails validation must not leave an empty folder."""
-    monkeypatch.setattr(ladder_module, "resolve_and_validate", _fake_resolve)
+    monkeypatch.setattr(chain_module, "resolve_and_validate", _fake_resolve)
     with respx.mock:
         respx.get("https://example.com/bad.pdf").mock(
             return_value=httpx.Response(200, text="<html><body>not a pdf</body></html>")

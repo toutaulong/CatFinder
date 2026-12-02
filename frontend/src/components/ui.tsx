@@ -8,9 +8,9 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
   const styles = {
-    primary: "bg-brand text-white hover:bg-identity-gold",
-    secondary: "bg-functional-gold text-white hover:bg-identity-gold",
-    danger: "bg-red-700 text-white hover:bg-red-600",
+    primary: "bg-brand text-surface hover:bg-identity-gold",
+    secondary: "bg-functional-gold text-surface hover:bg-identity-gold",
+    danger: "bg-danger text-white hover:opacity-90",
   }[variant];
   return (
     <button
@@ -40,7 +40,7 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
 
 export function ErrorBanner({ message }: { message: string }) {
   return (
-    <div role="alert" className="rounded border border-red-700 bg-red-900/40 p-3 text-sm text-red-200">
+    <div role="alert" className="rounded border border-danger bg-danger/15 p-3 text-sm text-danger">
       {message}
     </div>
   );
@@ -52,11 +52,11 @@ export function EmptyState({ message }: { message: string }) {
 
 export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: string }) {
   const tones: Record<string, string> = {
-    slate: "bg-functional-gold text-white",
-    green: "bg-emerald-700 text-white",
-    amber: "bg-amber-700 text-white",
-    red: "bg-red-700 text-white",
-    blue: "bg-blue-700 text-white",
+    slate: "bg-functional-gold text-surface",
+    green: "bg-success text-surface",
+    amber: "bg-gold-text text-surface",
+    red: "bg-danger text-white",
+    blue: "bg-info text-white",
   };
   return (
     <span className={`rounded px-1.5 py-0.5 text-xs ${tones[tone] ?? tones.slate}`}>

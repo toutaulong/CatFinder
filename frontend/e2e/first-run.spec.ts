@@ -8,18 +8,16 @@ import { test, expect } from "@playwright/test";
  * approved I6 launch boundary (backend boots with a placeholder contact email).
  * The backend-offline state is covered by the Vitest state matrix, not here.
  */
-test("first-run: enter contact email, accept licence, reach New task", async ({ page }) => {
+test("first-run: enter email, reach Configuration", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByText("First-run setup")).toBeVisible();
-  await expect(page.getByText("Save and continue")).toBeDisabled();
+  await expect(page.getByText("A free software tool")).toBeVisible();
 
-  await page.getByLabel("Contact email").fill("researcher@example.com");
-  await page.getByLabel(/I understand the licence and content-rights notice/).check();
+  await page.getByLabel("Email").fill("researcher@example.com");
+  await page.getByRole("button", { name: "Save credentials" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
 
-  await page.getByRole("button", { name: "Save and continue" }).click();
-
-  // The "New task" heading is unique (the nav button shares the label).
-  await expect(page.getByRole("heading", { name: "New task" })).toBeVisible();
+  // The "Configuration" heading is unique (the nav button shares the label).
+  await expect(page.getByRole("heading", { name: "Configuration" })).toBeVisible();
 });
 

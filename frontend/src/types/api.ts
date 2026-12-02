@@ -1231,8 +1231,12 @@ export interface components {
             contact_email?: string | null;
             /** Core Api Key */
             core_api_key?: string | null;
+            /** Display Introduction */
+            display_introduction?: boolean | null;
             /** Elsevier Api Key */
             elsevier_api_key?: string | null;
+            /** Fullscreen */
+            fullscreen?: boolean | null;
             /** Log Level */
             log_level?: string | null;
             /** Openalex Api Key */
@@ -1252,6 +1256,10 @@ export interface components {
             credentials_configured: {
                 [key: string]: boolean;
             };
+            /** Display Introduction */
+            display_introduction: boolean;
+            /** Fullscreen */
+            fullscreen: boolean;
             /** Log Level */
             log_level: string;
             /** Output Root */

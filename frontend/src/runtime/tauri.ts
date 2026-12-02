@@ -91,3 +91,63 @@ export async function setOutputRoot(root: string | null): Promise<void> {
     /* shell not ready yet */
   }
 }
+
+/** Apply the persisted fullscreen preference immediately (Settings checkbox). */
+export async function setFullscreen(enabled: boolean): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    await invoke("set_fullscreen", { enabled });
+  } catch {
+    /* shell not ready yet */
+  }
+}
+
+/** Toggle fullscreen at runtime (F11); resolves the new fullscreen state. */
+export async function toggleFullscreen(): Promise<boolean> {
+  if (!isTauri()) return false;
+  try {
+    return await invoke<boolean>("toggle_fullscreen");
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the main window is currently fullscreen. */
+export async function isFullscreen(): Promise<boolean> {
+  if (!isTauri()) return false;
+  try {
+    return await invoke<boolean>("is_fullscreen");
+  } catch {
+    return false;
+  }
+}
+
+/** Minimize the main window (fullscreen window-controls button). */
+export async function minimizeWindow(): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    await invoke("minimize_window");
+  } catch {
+    /* shell not ready yet */
+  }
+}
+
+/** Maximize/restore the main window (fullscreen window-controls button). */
+export async function toggleMaximize(): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    await invoke("toggle_maximize");
+  } catch {
+    /* shell not ready yet */
+  }
+}
+
+/** Close the main window (fullscreen window-controls button). */
+export async function closeWindow(): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    await invoke("close_window");
+  } catch {
+    /* shell not ready yet */
+  }
+}

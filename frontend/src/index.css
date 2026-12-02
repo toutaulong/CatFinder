@@ -4,17 +4,29 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #8a6800;
-  --color-functional-gold: #8a6800;
-  --color-identity-gold: #6f5400;
-  --color-gold-text: #7A5F00;
-  --color-surface: #FFFFFF;
-  --color-body: #14120C;
-  --color-panel: #FDF6E0;
-  --color-rule: #E6E2D6;
+  --color-brand: #B9A340;
+  --color-functional-gold: #B9A340;
+  --color-identity-gold: #E3C677;
+  --color-gold-text: #E3C677;
+  --color-surface: #17242A;
+  --color-body: #E3C677;
+  --color-panel: #273A45;
+  --color-panel-alt: #2C424D;
+  --color-rule: #7591A0;
+  --color-muted: #858585;
+  --color-success: #C4E3B5;
+  --color-danger: #A94D4C;
+  --color-info: #4594CB;
+}
+
+@font-face {
+  font-family: "Catalytica";
+  src: url("./assets/CatalyticaFont.otf") format("opentype");
+  font-display: swap;
 }
 
 body {
+  font-family: "Catalytica", "Calibri", sans-serif;
   @apply bg-surface text-body antialiased;
 }
 

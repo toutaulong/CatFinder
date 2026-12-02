@@ -3,7 +3,7 @@
 
 [package]
 name = "catfinder"
-version = "0.1.11"
+version = "0.1.12"
 description = "CatFinder desktop shell"
 authors = ["Artem Kosianchuk"]
 license = "GPL-3.0-or-later"

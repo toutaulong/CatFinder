@@ -2104,6 +2104,17 @@
             ],
             "title": "Core Api Key"
           },
+          "display_introduction": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Introduction"
+          },
           "elsevier_api_key": {
             "anyOf": [
               {
@@ -2114,6 +2125,17 @@
               }
             ],
             "title": "Elsevier Api Key"
+          },
+          "fullscreen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fullscreen"
           },
           "log_level": {
             "anyOf": [
@@ -2188,6 +2210,14 @@
             "title": "Credentials Configured",
             "type": "object"
           },
+          "display_introduction": {
+            "title": "Display Introduction",
+            "type": "boolean"
+          },
+          "fullscreen": {
+            "title": "Fullscreen",
+            "type": "boolean"
+          },
           "log_level": {
             "title": "Log Level",
             "type": "string"
@@ -2211,6 +2241,8 @@
         "required": [
           "log_level",
           "prevent_sleep",
+          "fullscreen",
+          "display_introduction",
           "configured",
           "output_root",
           "credentials_configured"
@@ -2962,7 +2994,7 @@
   },
   "info": {
     "title": "CatFinder",
-    "version": "0.1.11"
+    "version": "0.1.12"
   },
   "openapi": "3.1.0",
   "paths": {

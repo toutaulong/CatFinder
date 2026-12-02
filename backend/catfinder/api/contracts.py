@@ -245,6 +245,8 @@ class FileMatchResponse(_SnakeModel):
 class SettingsResponse(_SnakeModel):
     log_level: str
     prevent_sleep: bool
+    fullscreen: bool
+    display_introduction: bool
     configured: bool
     output_root: str | None
     credentials_configured: dict[str, bool]
@@ -255,6 +257,8 @@ class SettingsPatch(_SnakeModel):
     output_root: str | None = None
     log_level: str | None = None
     prevent_sleep: bool | None = None
+    fullscreen: bool | None = None
+    display_introduction: bool | None = None
     # credential semantics: absent = preserve, non-empty = replace, explicit null = remove
     core_api_key: str | None = None
     openalex_api_key: str | None = None

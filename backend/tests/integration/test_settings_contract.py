@@ -13,6 +13,8 @@ def test_settings_response_is_non_disclosing() -> None:
     assert props == {
         "log_level",
         "prevent_sleep",
+        "fullscreen",
+        "display_introduction",
         "configured",
         "output_root",
         "credentials_configured",
@@ -29,6 +31,8 @@ def test_settings_patch_uses_approved_names() -> None:
         "output_root",
         "log_level",
         "prevent_sleep",
+        "fullscreen",
+        "display_introduction",
         "core_api_key",
         "openalex_api_key",
         "springer_nature_api_key",

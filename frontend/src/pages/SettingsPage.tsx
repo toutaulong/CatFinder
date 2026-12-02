@@ -4,12 +4,16 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, download } from "../api/client";
 import type { Schemas } from "../api/client";
-import { setOutputRoot as reportOutputRoot, setPreventSleep } from "../runtime/tauri";
+import { pickFolder } from "../lib/open";
+import { setFullscreen, setOutputRoot as reportOutputRoot, setPreventSleep } from "../runtime/tauri";
 import { Button, Card, ErrorBanner, Spinner } from "../components/ui";
 
-export type SettingsPageProps = Record<string, never>;
+export interface SettingsPageProps {
+  onFullscreenChange?: (enabled: boolean) => void;
+  onDisplayIntroductionChange?: (enabled: boolean) => void;
+}
 
-export function SettingsPage(_props: SettingsPageProps) {
+export function SettingsPage({ onFullscreenChange, onDisplayIntroductionChange }: SettingsPageProps) {
   const [settings, setSettings] = useState<Schemas["SettingsResponse"] | null>(null);
   const [logLevel, setLogLevel] = useState("info");
   const [coreKey, setCoreKey] = useState("");
@@ -124,6 +128,19 @@ export function SettingsPage(_props: SettingsPageProps) {
     }
   }
 
+  async function chooseFolder() {
+    setError(null);
+    const path = await pickFolder();
+    if (!path) return;
+    setOutputRoot(path);
+    try {
+      await patchSettingsOnly({ output_root: path });
+      void reportOutputRoot(path);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
   async function refreshCatalogue() {
     setError(null);
     setOp(null);
@@ -211,13 +228,18 @@ export function SettingsPage(_props: SettingsPageProps) {
         </label>
         <label className="mt-3 block text-sm">
           Output folder
-          <input
-            className="mt-1 block w-full rounded border border-functional-gold bg-panel px-2 py-1.5 text-body"
-            value={outputRoot}
-            placeholder="Optional — platform default"
-            onChange={(e) => setOutputRoot(e.target.value)}
-            aria-label="Output folder"
-          />
+          <div className="mt-1 flex gap-2">
+            <input
+              className="block w-full rounded border border-functional-gold bg-panel px-2 py-1.5 text-body"
+              value={outputRoot}
+              placeholder="Optional — platform default"
+              onChange={(e) => setOutputRoot(e.target.value)}
+              aria-label="Output folder"
+            />
+            <Button variant="secondary" onClick={() => void chooseFolder()}>
+              📁
+            </Button>
+          </div>
           <Button variant="secondary" onClick={() => void patchOutput()}>
             Update folder
           </Button>
@@ -283,6 +305,33 @@ export function SettingsPage(_props: SettingsPageProps) {
           />
           Prevent sleep
         </label>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.fullscreen}
+            onChange={(e) => {
+              const enabled = e.target.checked;
+              void setFullscreen(enabled);
+              void patchSettingsOnly({ fullscreen: enabled });
+              onFullscreenChange?.(enabled);
+            }}
+            aria-label="Open in fullscreen"
+          />
+          Open in fullscreen
+        </label>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.display_introduction}
+            onChange={(e) => {
+              const enabled = e.target.checked;
+              void patchSettingsOnly({ display_introduction: enabled });
+              onDisplayIntroductionChange?.(enabled);
+            }}
+            aria-label="Display Introduction"
+          />
+          Display Introduction?
+        </label>
         <label className="block text-sm">
           Log level
           <select
@@ -303,9 +352,9 @@ export function SettingsPage(_props: SettingsPageProps) {
 
       <Card title="Presets">
         <p className="mb-3 text-sm text-body">
-          The built-in <span className="font-semibold">official_PC</span> (PhotoChemistry) preset is
-          disabled pending separate scientific approval. Clone it into a distinctly identified
-          custom preset to edit and reuse your own configuration.
+          Built-in official presets will appear in the list once they pass a separate scientific
+          review. Clone it into a distinctly identified custom preset to edit and reuse your own
+          configuration.
         </p>
         <ul className="mb-3 space-y-2">
           {presets.map((preset) => (

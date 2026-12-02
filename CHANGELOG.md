@@ -4,6 +4,16 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.12 — massive redesign & functional implementation
+
+- Dusty 1950s retro-futurism color theme and the bundled Catalytica typeface
+  (Calibri fallback for digits and symbols).
+- Fullscreen RBA layout: top logotype, left bookmark navigation, free right margin.
+- New Introduction block (first-run guide) and Configuration block (create/edit
+  named configurations).
+- Merged Results + Review with download-status badges and a "View results" shortcut.
+- Settings: folder picker, "Display Introduction?" and fullscreen toggles.
+
 ## 0.1.11 — OA-mirror retrieval & task defaults
 
 - Prefer repository/mirror-hosted full-text URLs (PMC, Europe PMC, institutional

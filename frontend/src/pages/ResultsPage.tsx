@@ -20,6 +20,22 @@ function scoreText(a: Article): string {
   return `${(a.score ?? 0).toFixed(3)} = ${age.toFixed(2)} + ${metric.toFixed(2)} + ${cite.toFixed(2)}`;
 }
 
+function statusTone(status: string): "green" | "amber" | "red" | "blue" | "slate" {
+  switch (status) {
+    case "downloaded":
+      return "green";
+    case "pending":
+      return "amber";
+    case "blocked":
+    case "failed":
+      return "red";
+    case "duplicate":
+      return "blue";
+    default:
+      return "slate";
+  }
+}
+
 function scopeToDatasetScope(scope: string): Schemas["DatasetScope"] {
   if (scope === "with_si") return { kind: "with_si" };
   if (scope.startsWith("score:")) {
@@ -46,7 +62,7 @@ export function ResultsPage({ taskId }: ResultsPageProps) {
   const [data, setData] = useState<Schemas["ArticleListResponse"] | null>(null);
   const [task, setTask] = useState<Schemas["TaskResponse"] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<string>("-score");
+  const [sort, setSort] = useState<string>("-year");
   const [filter, setFilter] = useState("");
   const [op, setOp] = useState<string | null>(null);
 
@@ -123,6 +139,7 @@ export function ResultsPage({ taskId }: ResultsPageProps) {
           <tr className="border-b border-rule text-gold-text">
             <th className="py-1">Title</th>
             <th>Year</th>
+            <th>Status</th>
             <th>Journal</th>
             <th>Version/OA</th>
             <th>Licence</th>
@@ -139,6 +156,9 @@ export function ResultsPage({ taskId }: ResultsPageProps) {
                 {a.doi_source ? <Badge tone="blue">DOI recovered</Badge> : null}
               </td>
               <td className="pr-2">{a.year ?? "—"}</td>
+              <td className="pr-2">
+                <Badge tone={statusTone(a.download_status)}>{a.download_status}</Badge>
+              </td>
               <td className="pr-2">{a.journal ?? "—"}</td>
               <td className="pr-2">
                 {a.version_type ? <Badge tone="blue">{a.version_type}</Badge> : null}

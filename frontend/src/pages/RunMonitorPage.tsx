@@ -47,6 +47,18 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
   const [needsYou, setNeedsYou] = useState(0);
   const [logFilter, setLogFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  const attempts = counters.downloaded + counters.failed + counters.blocked;
+  const limitCount = task?.config.limit_count ?? null;
+  const terminalStatus =
+    run != null && ["finished", "cancelled", "crashed", "failed"].includes(run.status);
+  const done =
+    terminalStatus ||
+    (limitCount != null && limitCount > 0 && counters.downloaded >= limitCount);
+
+  const running = attempts > 0 && !done;
 
   useEffect(() => {
     let active = true;
@@ -175,6 +187,20 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
     };
   }, [runId, taskId]);
 
+  // Tick the timer once per second while the run is active.
+  useEffect(() => {
+    if (!running) return;
+    if (startedAtRef.current === null) {
+      startedAtRef.current = Date.now();
+    }
+    const id = setInterval(() => {
+      if (startedAtRef.current !== null) {
+        setElapsedMs(Date.now() - startedAtRef.current);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
   if (error) return <Card><p className="text-red-700">{error}</p></Card>;
   if (!run) return <Spinner label="Loading run…" />;
 
@@ -206,7 +232,25 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
       <dl className="mb-3 flex gap-6 text-sm">
         <div><dt className="text-gold-text">Storage</dt><dd>{storage}</dd></div>
         <div><dt className="text-gold-text">Delay</dt><dd>{delay} ms</dd></div>
-        <div><dt className="text-gold-text">Estimate</dt><dd>{estimateLabel(delay, counters.discovered)}</dd></div>
+        <div>
+          <dt className="text-gold-text">Estimate</dt>
+          <dd>
+            {estimateLabel(
+              limitCount,
+              delay,
+              counters.discovered,
+              counters.downloaded,
+              counters.failed,
+              counters.blocked,
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-gold-text">Timer</dt>
+          <dd className={done ? "text-success" : "text-body"}>
+            {attempts > 0 ? formatDuration(elapsedMs) : "00:00:00"}
+          </dd>
+        </div>
       </dl>
 
       <div className="mb-3">
@@ -253,10 +297,32 @@ export function RunMonitorPage({ runId, taskId, onReview, onFinished }: RunMonit
   );
 }
 
-function estimateLabel(delayMs: number, discovered: number): string {
-  if (discovered === 0) return "—";
-  const seconds = Math.ceil((discovered * Math.max(delayMs, 1000)) / 1000);
-  return `~${seconds}s at ${delayMs} ms delay`;
+function estimateLabel(
+  limitCount: number | null,
+  delayMs: number,
+  discovered: number,
+  downloaded: number,
+  failed: number,
+  blocked: number,
+): string {
+  const secondsPerArticle = Math.max(delayMs, 1000) / 1000;
+  if (limitCount == null || limitCount <= 0) {
+    // Unlimited target: all discovered articles × delay.
+    if (discovered === 0) return "—";
+    return `~${Math.ceil(discovered * secondsPerArticle)}s`;
+  }
+  const attempts = downloaded + failed + blocked;
+  const p = attempts <= 10 ? 0.3 : (0.3 + downloaded / attempts) / 2;
+  return `~${Math.ceil((limitCount * secondsPerArticle) / p)}s`;
+}
+
+function formatDuration(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(days)}:${pad(hours)}:${pad(minutes)}`;
 }
 
 
