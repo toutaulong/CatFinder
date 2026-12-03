@@ -4,6 +4,19 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.13 — storage & startup hardening
+
+- Deterministic data locations: `task.db` now lives in the runtime directory
+  (`%APPDATA%\CatFinder\runtime` on Windows, `~/.local/share/CatFinder/runtime`
+  elsewhere) instead of the process working directory; downloads and the journal
+  catalogue default to `~/CatFinder`.
+- Persistent backend logging to `backend.log` (structured) and `backend-stderr.log`
+  (raw stderr) under the runtime directory, so windowed launches are diagnosable.
+- Startup no longer spins forever: an unreachable backend shows a
+  "Backend not reachable — Retry" card.
+- Splash wordmark is self-contained (no bundled font dependency).
+- Corrected the API-key storage wording (keys are stored locally, not "encrypted").
+
 ## 0.1.12 — massive redesign & functional implementation
 
 - Dusty 1950s retro-futurism color theme and the bundled Catalytica typeface

@@ -3,6 +3,9 @@
 
 //! One managed backend sidecar: spawn, reap, and observe termination.
 
+use std::fs::OpenOptions;
+use std::io::Write;
+
 use tauri::AppHandle;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
@@ -87,9 +90,27 @@ pub struct SidecarObserver {
 
 impl SidecarObserver {
     pub async fn wait_termination(mut self) -> Option<CommandEvent> {
+        // Capture the sidecar's stderr/stdout to a file so windowed launches
+        // leave a diagnosable log even if the backend crashes before its own
+        // file handler is set up (e.g. an uncaught Python traceback).
+        let log_path = crate::runtime::runtime_dir().join("backend-stderr.log");
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log_path)
+            .ok();
         while let Some(event) = self.events.recv().await {
-            if matches!(event, CommandEvent::Terminated(_)) {
-                return Some(event);
+            match event {
+                CommandEvent::Stderr(bytes) | CommandEvent::Stdout(bytes) => {
+                    if let Some(f) = file.as_mut() {
+                        let _ = f.write_all(&bytes);
+                        let _ = f.write_all(b"\n");
+                    }
+                }
+                CommandEvent::Terminated(payload) => {
+                    return Some(CommandEvent::Terminated(payload));
+                }
+                _ => {}
             }
         }
         None

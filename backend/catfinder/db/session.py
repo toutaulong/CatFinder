@@ -13,8 +13,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-DATABASE_URL: str = "sqlite+aiosqlite:///task.db"
-
 _PRAGMAS: tuple[str, ...] = (
     "PRAGMA foreign_keys=ON",
     "PRAGMA journal_mode=WAL",
@@ -25,7 +23,13 @@ _PRAGMAS: tuple[str, ...] = (
 
 def create_engine(url: str | None = None) -> AsyncEngine:
     """Create an async engine whose connections run the §11 PRAGMAs."""
-    engine = create_async_engine(url or DATABASE_URL)
+    if url is None:
+        # Anchor the database to the runtime directory (not the process cwd), so
+        # task.db always lives in a single, documented, user-deletable location.
+        from catfinder.core.ipc import runtime_dir
+
+        url = f"sqlite+aiosqlite:///{(runtime_dir() / 'task.db').as_posix()}"
+    engine = create_async_engine(url)
 
     @event.listens_for(engine.sync_engine, "connect")
     def _apply_pragmas(dbapi_connection: object, connection_record: object) -> None:

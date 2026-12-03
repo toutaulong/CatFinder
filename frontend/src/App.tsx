@@ -45,7 +45,7 @@ const NAV: { key: Screen; label: string }[] = [
 ];
 
 const BUILD: BuildInfo = {
-  version: "0.1.12",
+  version: "0.1.13",
   build: "Development build",
   commit: "Not available",
   api_version: "1",
@@ -59,10 +59,11 @@ export function App() {
   const [runId, setRunId] = useState<number | null>(null);
   const [runActive, setRunActive] = useState(false);
   const [tasks, setTasks] = useState<{ id: number; name: string }[]>([]);
-  const [ready, setReady] = useState(false);
+  const [bootstrapVersion, setBootstrapVersion] = useState(0);
   const [checking, setChecking] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [backendLost, setBackendLost] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [build, setBuild] = useState<BuildInfo>(BUILD);
   const [fullscreen, setFullscreen] = useState(false);
   const [displayIntroduction, setDisplayIntroduction] = useState(false);
@@ -86,11 +87,50 @@ export function App() {
     }
   }
 
+  function retry() {
+    setRuntimeError(null);
+    setChecking(true);
+    setBootstrapVersion((v) => v + 1);
+  }
+
   useEffect(() => {
-    void initRuntime().then(() => setReady(true));
+    let cancelled = false;
+    // Safety net: if the runtime never becomes ready (e.g. an IPC hang), show a
+    // recoverable error instead of spinning forever.
+    const timer = setTimeout(() => {
+      if (!isReady()) {
+        setRuntimeError("The backend did not respond. Check that it is running, then retry.");
+      }
+    }, 15000);
+    void initRuntime().then(() => {
+      if (cancelled) return;
+      if (!isReady()) {
+        setRuntimeError("The backend is not reachable. Check that it is running, then retry.");
+        setChecking(false);
+        return;
+      }
+      setRuntimeError(null);
+      refreshTasks();
+      void isFullscreen().then(setFullscreen);
+      // Skip the first-run screen once the user has configured a real contact email.
+      api
+        .getSettings()
+        .then((s) => {
+          void setPreventSleep(s.prevent_sleep);
+          setDisplayIntroduction(s.display_introduction);
+          if (!s.configured || s.display_introduction) setScreen("introduction");
+          else setScreen("configuration");
+        })
+        .catch(() => undefined)
+        .finally(() => setChecking(false));
+    });
     // Surface a fatal shell startup error instead of an indefinite spinner.
     void getStartupError().then((err) => setStartupError(err));
-  }, []);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [bootstrapVersion]);
 
   // F11 toggles fullscreen at runtime; the Settings checkbox controls the default.
   useEffect(() => {
@@ -112,23 +152,6 @@ export function App() {
     });
     return () => unlisten?.();
   }, []);
-
-  useEffect(() => {
-    if (!ready || !isReady()) return;
-    refreshTasks();
-    void isFullscreen().then(setFullscreen);
-    // Skip the first-run screen once the user has configured a real contact email.
-    api
-      .getSettings()
-      .then((s) => {
-        void setPreventSleep(s.prevent_sleep);
-        setDisplayIntroduction(s.display_introduction);
-        if (!s.configured || s.display_introduction) setScreen("introduction");
-        else setScreen("configuration");
-      })
-      .catch(() => undefined)
-      .finally(() => setChecking(false));
-  }, [ready]);
 
   // Report the active (non-terminal) run to the shell (run-start / finish).
   useEffect(() => {
@@ -211,7 +234,12 @@ export function App() {
               <p className="text-danger">The backend process stopped unexpectedly.</p>
               <Button onClick={() => void restart()}>Restart</Button>
             </Card>
-          ) : !ready || !isReady() || checking ? (
+          ) : runtimeError ? (
+            <Card title="Backend not reachable">
+              <p className="text-danger">{runtimeError}</p>
+              <Button onClick={retry}>Retry</Button>
+            </Card>
+          ) : checking ? (
             <Spinner label="Loading…" />
           ) : screen === "introduction" ? (
             <IntroductionPage version={build.version} onDone={() => setScreen("configuration")} />

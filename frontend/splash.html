@@ -8,11 +8,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CatFinder</title>
     <style>
-      @font-face {
-        font-family: "Catalytica";
-        src: url("/CatalyticaFont.otf") format("opentype");
-        font-display: swap;
-      }
       html,
       body {
         margin: 0;
@@ -26,20 +21,18 @@
         overflow: hidden;
       }
       .wordmark {
-        font-family: "Catalytica", "Calibri", sans-serif;
+        font-family: Georgia, "Times New Roman", serif;
         color: #e3c677;
-        font-size: 72px;
-        letter-spacing: 0.12em;
-        animation: approach 0.6s ease-out 0.8s both;
+        font-size: 64px;
+        letter-spacing: 0.14em;
+        animation: approach 0.6s ease-out 0.5s both;
       }
       @keyframes approach {
         from {
-          transform: scale(0.82);
-          opacity: 0;
+          transform: scale(0.75);
         }
         to {
           transform: scale(1);
-          opacity: 1;
         }
       }
       @media (prefers-reduced-motion: reduce) {

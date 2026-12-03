@@ -159,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     human = args.human_logs or _env_bool(os.environ.get(ENV_HUMAN_LOGS))
     level = _parse_level(args.log_level or os.environ.get(ENV_LOG_LEVEL))
-    catlogger.setup_logging(level=level, human=human)
+    catlogger.setup_logging(level=level, human=human, log_dir=runtime_dir())
 
     if args.self_check:
         return _run_self_check()
@@ -176,7 +176,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sock = bind_loopback_socket()
     port = int(sock.getsockname()[1])
-    root = cfg.user.output_root if cfg.user.output_root is not None else Path(".")
+    root = cfg.user.output_root if cfg.user.output_root is not None else Path.home() / "CatFinder"
+    root.mkdir(parents=True, exist_ok=True)
     origin = args.origin or os.environ.get("CATFINDER_ORIGIN") or VITE_ORIGIN
     runtime = _build_runtime(port, root=root, config=cfg, origin=origin)
     app = create_app(runtime)

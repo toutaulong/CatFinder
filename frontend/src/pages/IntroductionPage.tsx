@@ -138,7 +138,8 @@ export function IntroductionPage({ version, onDone }: IntroductionPageProps) {
       <p className="text-muted">
         APIs are essential for CatFinder to work correctly—so we highly recommend setting them
         up. Registering and using all of them is free. Your API keys are stored only on your
-        device, in encrypted form, and you can change or delete them anytime in Settings.
+        device (in your application data folder), and you can change or delete them anytime in
+        Settings.
       </p>
 
       <p className="text-body">2) Set an output folder - all downloads will be stored there:</p>
