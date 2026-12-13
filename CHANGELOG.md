@@ -4,6 +4,17 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.14 — run cancellation & startup fixes
+
+- Run cancellation is now honoured promptly: discovery stops mid-scan instead of
+  running on, and a late "crash" transition becomes a no-op when the run is
+  already terminal (fixes the "invalid run transition: cancelled -> crashed"
+  crash that surfaced no error).
+- Migrations are idempotent (`CREATE TABLE IF NOT EXISTS` and friends), and the
+  backend terminates any orphaned instance left by an ungraceful previous exit,
+  so two backends no longer race on `task.db`.
+- The splash is now the bundled `splash.png` image on the deep-blue background.
+
 ## 0.1.13 — storage & startup hardening
 
 - Deterministic data locations: `task.db` now lives in the runtime directory

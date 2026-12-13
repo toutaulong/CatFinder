@@ -32,6 +32,7 @@ from catfinder.core.ipc import (
     bind_loopback_socket,
     delete_port_json_if_owned,
     generate_token,
+    kill_stale_backend,
     runtime_dir,
 )
 from catfinder.core.operations import Operations
@@ -160,6 +161,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     human = args.human_logs or _env_bool(os.environ.get(ENV_HUMAN_LOGS))
     level = _parse_level(args.log_level or os.environ.get(ENV_LOG_LEVEL))
     catlogger.setup_logging(level=level, human=human, log_dir=runtime_dir())
+    # Terminate any backend orphaned by an ungraceful previous exit so two
+    # backends never race on task.db migrations.
+    kill_stale_backend()
 
     if args.self_check:
         return _run_self_check()

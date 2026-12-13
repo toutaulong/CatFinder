@@ -20,29 +20,28 @@
         justify-content: center;
         overflow: hidden;
       }
-      .wordmark {
-        font-family: Georgia, "Times New Roman", serif;
-        color: #e3c677;
-        font-size: 64px;
-        letter-spacing: 0.14em;
+      .splash {
+        width: 616px;
+        height: 322px;
+        object-fit: contain;
         animation: approach 0.6s ease-out 0.5s both;
       }
       @keyframes approach {
         from {
-          transform: scale(0.75);
+          transform: scale(0.85);
         }
         to {
           transform: scale(1);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .wordmark {
+        .splash {
           animation: none;
         }
       }
     </style>
   </head>
   <body>
-    <div class="wordmark">CatFinder</div>
+    <img class="splash" src="/splash.png" alt="CatFinder" />
   </body>
 </html>

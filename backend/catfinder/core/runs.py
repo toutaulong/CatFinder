@@ -118,6 +118,15 @@ class RunManager:
         await self._transition(run_id, RunState.CANCELLED, stop_reason)
 
     async def crash(self, run_id: int, stop_reason: str | None = None) -> None:
+        # A run that is already terminal (e.g. cancelled by the user) must not
+        # be transitioned again; a late crash attempt becomes a no-op so the
+        # dispatcher never raises on an invalid transition.
+        async with self._session_factory() as session:
+            run = await session.get(TaskRun, run_id)
+            if run is None:
+                raise NotFoundError(f"run {run_id} not found")
+            if RunState(run.status) in TERMINAL_STATES:
+                return
         await self._transition(run_id, RunState.CRASHED, stop_reason)
 
     async def resume(self, run_id: int) -> None:

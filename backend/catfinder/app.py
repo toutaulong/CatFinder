@@ -21,7 +21,7 @@ from catfinder.db.ddl import migrate
 
 logger = catlogger.get_logger(__name__)
 
-VERSION = "0.1.13"
+VERSION = "0.1.14"
 
 
 def create_app(runtime: RuntimeContext) -> FastAPI:

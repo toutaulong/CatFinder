@@ -311,6 +311,18 @@ class Pipeline:
                 continue
             return
 
+    async def _raise_if_cancelled(self, run_id: int) -> None:
+        """Raise RunCancelled promptly when the run has been cancelled.
+
+        Unlike _checkpoint this does not wait out a pause; it is called inside
+        the discovery pagination loop so a cancel is honoured without waiting
+        for the whole (potentially long) stage to finish.
+        """
+        async with self._session_factory() as session:
+            run = await session.get(TaskRun, run_id)
+            if run is not None and RunState(run.status) is RunState.CANCELLED:
+                raise RunCancelled(run_id)
+
     async def _run_stage(self, stage: Stage, run_id: int) -> None:
         if stage is Stage.DISCOVERY:
             await self._discovery(run_id)
@@ -395,7 +407,9 @@ class Pipeline:
                     )
                     continue
                 for group in groups:
-                    records.extend(await self._discover_group(source, adapter, group, known_dois))
+                    records.extend(
+                        await self._discover_group(source, adapter, group, run_id, known_dois)
+                    )
                 await self._emit(
                     run_id, "source_status", {"source_id": source, "state": "reachable"}
                 )
@@ -412,6 +426,7 @@ class Pipeline:
         source: str,
         adapter: DiscoverySource,
         group: KeywordGroup,
+        run_id: int,
         known_dois: set[str],
     ) -> list[SourceRecord]:
         group_hash = keyword_group_hash(group)
@@ -430,6 +445,7 @@ class Pipeline:
 
         try:
             async for record in adapter.search(group):
+                await self._raise_if_cancelled(run_id)
                 if record.doi and record.doi in known_dois:
                     known_streak += 1
                 else:
@@ -667,7 +683,7 @@ class Pipeline:
         downloaded_this_run = 0
         # Honest descriptive User-Agent (spec §4): repositories and publishers
         # frequently serve JS/HTML or 403 to an anonymous/default client.
-        user_agent = f"CatFinder/0.1.13 (mailto:{self._cfg.user.contact_email})"
+        user_agent = f"CatFinder/0.1.14 (mailto:{self._cfg.user.contact_email})"
         async with pinned_client(
             resolve_and_validate_host, timeout=30.0, headers={"User-Agent": user_agent}
         ) as client:

@@ -3,7 +3,7 @@
 
 -- CatFinder schema version 4: user-defined presets (official_PC stays disabled).
 
-CREATE TABLE presets (
+CREATE TABLE IF NOT EXISTS presets (
     id INTEGER NOT NULL,
     name VARCHAR(255) NOT NULL,
     is_official BOOLEAN NOT NULL DEFAULT 0,
@@ -14,5 +14,5 @@ CREATE TABLE presets (
     UNIQUE (name)
 );
 
-INSERT INTO presets (name, is_official, config, created_at, updated_at)
+INSERT OR IGNORE INTO presets (name, is_official, config, created_at, updated_at)
 VALUES ('official_PC', 1, NULL, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');

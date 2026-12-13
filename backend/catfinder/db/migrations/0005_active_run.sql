@@ -14,5 +14,5 @@ UPDATE task_runs
        finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
  WHERE status IN ('running', 'paused');
 
-CREATE UNIQUE INDEX uq_task_runs_active ON task_runs(task_id)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_task_runs_active ON task_runs(task_id)
     WHERE status NOT IN ('cancelled', 'crashed', 'finished');

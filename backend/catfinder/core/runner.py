@@ -117,6 +117,11 @@ class RunDispatcher:
             logger.info("run %s cancelled", run_id)
         except Exception as exc:  # noqa: BLE001
             logger.warning("run %s failed: %s", run_id, exc)
-            await self._manager.crash(run_id, str(exc)[:255])
+            try:
+                await self._manager.crash(run_id, str(exc)[:255])
+            except Exception:  # noqa: BLE001
+                # The run may already be terminal (e.g. cancelled); a failed
+                # crash transition must not kill the dispatcher task silently.
+                logger.info("run %s already terminal; crash transition skipped", run_id)
         finally:
             self._tasks.pop(task_id, None)

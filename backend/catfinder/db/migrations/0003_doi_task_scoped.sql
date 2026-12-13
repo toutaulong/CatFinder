@@ -3,7 +3,7 @@
 
 -- CatFinder schema version 3: nullable task-scoped DOI + operations + run events.
 
-CREATE TABLE articles_new (
+CREATE TABLE IF NOT EXISTS articles_new (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     doi VARCHAR(255),
@@ -80,9 +80,9 @@ DROP TABLE articles;
 
 ALTER TABLE articles_new RENAME TO articles;
 
-CREATE UNIQUE INDEX uq_articles_task_doi ON articles(task_id, doi) WHERE doi IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_articles_task_doi ON articles(task_id, doi) WHERE doi IS NOT NULL;
 
-CREATE TABLE operations (
+CREATE TABLE IF NOT EXISTS operations (
     id VARCHAR(36) NOT NULL,
     type VARCHAR(32) NOT NULL,
     state VARCHAR(16) NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE operations (
     PRIMARY KEY (id)
 );
 
-CREATE TABLE run_events (
+CREATE TABLE IF NOT EXISTS run_events (
     id INTEGER NOT NULL,
     run_id INTEGER NOT NULL,
     seq INTEGER NOT NULL,

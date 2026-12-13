@@ -78,7 +78,7 @@ async def test_fresh_scan_is_not_truncated_by_lookback(
     records = [_record(f"10.0/{i}", dates[i - 1]) for i in range(1, 10)]
     group = KeywordGroup(operator="and", field="title_abstract", terms=["x"])
     result = await _pipeline(session_factory, task_id)._discover_group(
-        "openalex", _FakeAdapter(records), group, set()
+        "openalex", _FakeAdapter(records), group, 0, set()
     )
     assert len(result) == len(records)
 
@@ -109,7 +109,7 @@ async def test_resume_scan_stops_at_prior_watermark(
     ]
     records = [_record(f"10.0/{i}", date) for i, date in enumerate(dates)]
     result = await _pipeline(session_factory, task_id)._discover_group(
-        "openalex", _FakeAdapter(records), group, set()
+        "openalex", _FakeAdapter(records), group, 0, set()
     )
     # Prior watermark 2026-09-01 minus the 14-day lookback = 2026-08-18; the scan
     # stops at the first record older than that (2026-08-15) and never reaches
@@ -136,10 +136,10 @@ async def test_same_keywords_across_tasks_each_scan_fully(
     group = KeywordGroup(operator="and", field="title_abstract", terms=["x"])
 
     result_a = await _pipeline(session_factory, id_a)._discover_group(
-        "openalex", _FakeAdapter(records), group, set()
+        "openalex", _FakeAdapter(records), group, 0, set()
     )
     result_b = await _pipeline(session_factory, id_b)._discover_group(
-        "openalex", _FakeAdapter(records), group, set()
+        "openalex", _FakeAdapter(records), group, 0, set()
     )
     assert len(result_a) == len(records)
     assert len(result_b) == len(records)

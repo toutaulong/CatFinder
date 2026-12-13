@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import signal
 import socket
 import sys
 from pathlib import Path
@@ -90,6 +91,29 @@ def delete_port_json_if_owned(info: HandshakeInfo) -> None:
     if data.get("pid") != info.pid or data.get("token") != info.token:
         return
     port_json_path().unlink(missing_ok=True)
+
+
+def kill_stale_backend() -> None:
+    """Terminate a backend left behind by an ungraceful previous exit, if any.
+
+    The shell normally reaps the sidecar, but a crash/force-kill can orphan it.
+    A stale backend holding ``task.db`` causes migration races on the next
+    start, so it is terminated here (its own port.json still carries its pid).
+    """
+    data = _read_port_json()
+    if not data:
+        return
+    stale_pid = data.get("pid")
+    if not isinstance(stale_pid, int) or stale_pid == os.getpid():
+        return
+    try:
+        os.kill(stale_pid, 0)  # raises OSError when the process no longer exists
+    except OSError:
+        return
+    try:
+        os.kill(stale_pid, signal.SIGTERM)
+    except OSError:
+        pass
 
 
 def _check() -> int:

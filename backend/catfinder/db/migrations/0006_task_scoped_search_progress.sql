@@ -8,7 +8,7 @@
 
 DROP TABLE search_progress;
 
-CREATE TABLE search_progress (
+CREATE TABLE IF NOT EXISTS search_progress (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     source VARCHAR(64) NOT NULL,

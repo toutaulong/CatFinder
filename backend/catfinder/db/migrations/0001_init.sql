@@ -3,7 +3,7 @@
 
 -- CatFinder schema version 1 (matches catfinder.db.models).
 
-CREATE TABLE tasks (
+CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER NOT NULL,
     name VARCHAR(255) NOT NULL,
     created_at VARCHAR(24) NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE tasks (
     UNIQUE (name)
 );
 
-CREATE TABLE task_runs (
+CREATE TABLE IF NOT EXISTS task_runs (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     status VARCHAR(16) NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE task_runs (
     FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
 
-CREATE TABLE task_config (
+CREATE TABLE IF NOT EXISTS task_config (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     profile VARCHAR(32) NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE task_config (
     FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
 
-CREATE TABLE files (
+CREATE TABLE IF NOT EXISTS files (
     sha256 VARCHAR(64) NOT NULL,
     size_bytes INTEGER,
     mime VARCHAR(128),
@@ -60,7 +60,7 @@ CREATE TABLE files (
     PRIMARY KEY (sha256)
 );
 
-CREATE TABLE articles (
+CREATE TABLE IF NOT EXISTS articles (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     doi VARCHAR(255) NOT NULL,
@@ -116,7 +116,7 @@ CREATE TABLE articles (
     FOREIGN KEY(duplicate_of_article_id) REFERENCES articles (id)
 );
 
-CREATE TABLE article_files (
+CREATE TABLE IF NOT EXISTS article_files (
     id INTEGER NOT NULL,
     article_id INTEGER NOT NULL,
     sha256 VARCHAR(64) NOT NULL,
@@ -137,7 +137,7 @@ CREATE TABLE article_files (
     FOREIGN KEY(sha256) REFERENCES files (sha256) ON DELETE RESTRICT
 );
 
-CREATE TABLE journals (
+CREATE TABLE IF NOT EXISTS journals (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     name VARCHAR(255) NOT NULL,
@@ -151,7 +151,7 @@ CREATE TABLE journals (
     FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
 
-CREATE TABLE fetch_candidates (
+CREATE TABLE IF NOT EXISTS fetch_candidates (
     id INTEGER NOT NULL,
     article_id INTEGER,
     role VARCHAR(16),
@@ -165,7 +165,7 @@ CREATE TABLE fetch_candidates (
     FOREIGN KEY(article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
 
-CREATE TABLE fetch_attempts (
+CREATE TABLE IF NOT EXISTS fetch_attempts (
     id INTEGER NOT NULL,
     article_id INTEGER,
     role VARCHAR(16),
@@ -180,7 +180,7 @@ CREATE TABLE fetch_attempts (
     FOREIGN KEY(article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
 
-CREATE TABLE review_actions (
+CREATE TABLE IF NOT EXISTS review_actions (
     id INTEGER NOT NULL,
     article_id INTEGER NOT NULL,
     action VARCHAR(16) NOT NULL,
@@ -190,7 +190,7 @@ CREATE TABLE review_actions (
     FOREIGN KEY(article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
 
-CREATE TABLE search_progress (
+CREATE TABLE IF NOT EXISTS search_progress (
     id INTEGER NOT NULL,
     source VARCHAR(64) NOT NULL,
     keyword_group_hash VARCHAR(64) NOT NULL,
@@ -203,7 +203,7 @@ CREATE TABLE search_progress (
     CONSTRAINT uq_search_progress UNIQUE (source, keyword_group_hash)
 );
 
-CREATE TABLE match_log (
+CREATE TABLE IF NOT EXISTS match_log (
     id INTEGER NOT NULL,
     article_id INTEGER,
     field VARCHAR(32) NOT NULL,
@@ -215,7 +215,7 @@ CREATE TABLE match_log (
     FOREIGN KEY(article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
 
-CREATE TABLE export_history (
+CREATE TABLE IF NOT EXISTS export_history (
     id INTEGER NOT NULL,
     task_id INTEGER NOT NULL,
     dataset_name VARCHAR(255) NOT NULL,
