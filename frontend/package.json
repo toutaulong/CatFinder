@@ -1,6 +1,6 @@
 {
   "name": "catfinder-frontend",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "CatFinder frontend - discovery, scoring, retrieval and archiving pipeline",
   "license": "GPL-3.0-or-later",
   "author": "Artem Kosianchuk",

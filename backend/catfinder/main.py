@@ -15,8 +15,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import uvicorn
+from pydantic import SecretStr
 
 from catfinder import logging as catlogger
+from catfinder import secret_store
 from catfinder.app import create_app
 from catfinder.config import (
     ENV_CONTACT_EMAIL,
@@ -148,6 +150,20 @@ def _apply_persisted_settings(cfg: Config, cli: dict[str, object]) -> Config:
         persisted = load_user_config(path)
     except Exception:
         return cfg
+    # API keys live in the OS keychain (config.yml is secret-free).
+    keys = secret_store.load_api_keys()
+    core_key = keys.get("core_api_key")
+    if core_key:
+        persisted.core_api_key = SecretStr(core_key)
+    openalex_key = keys.get("openalex_api_key")
+    if openalex_key:
+        persisted.openalex_api_key = SecretStr(openalex_key)
+    springer_key = keys.get("springer_nature_api_key")
+    if springer_key:
+        persisted.springer_nature_api_key = SecretStr(springer_key)
+    elsevier_key = keys.get("elsevier_api_key")
+    if elsevier_key:
+        persisted.elsevier_api_key = SecretStr(elsevier_key)
     cli_email = cli.get("contact_email") or os.environ.get(ENV_CONTACT_EMAIL)
     if cli_email:
         persisted.contact_email = cli_email  # type: ignore[assignment]

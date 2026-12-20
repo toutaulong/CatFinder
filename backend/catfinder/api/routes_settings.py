@@ -13,6 +13,7 @@ import yaml
 from fastapi import APIRouter, Depends, Request
 from pydantic import SecretStr
 
+from catfinder import secret_store
 from catfinder.api.contracts import (
     NetworkTestRequest,
     NetworkTestResponse,
@@ -37,20 +38,9 @@ def _config_path() -> Path:
 
 
 def _user_to_dict(user: UserConfig) -> dict[str, object]:
+    """Serialize the non-secret settings; API keys live in the OS keychain."""
     return {
         "contact_email": str(user.contact_email),
-        "core_api_key": user.core_api_key.get_secret_value() if user.core_api_key else None,
-        "openalex_api_key": (
-            user.openalex_api_key.get_secret_value() if user.openalex_api_key else None
-        ),
-        "springer_nature_api_key": (
-            user.springer_nature_api_key.get_secret_value()
-            if user.springer_nature_api_key
-            else None
-        ),
-        "elsevier_api_key": (
-            user.elsevier_api_key.get_secret_value() if user.elsevier_api_key else None
-        ),
         "output_root": str(user.output_root) if user.output_root else None,
         "log_level": user.log_level,
         "prevent_sleep": user.prevent_sleep,
@@ -60,6 +50,22 @@ def _user_to_dict(user: UserConfig) -> dict[str, object]:
 
 
 def _save(user: UserConfig) -> None:
+    secret_store.store_api_keys(
+        {
+            "core_api_key": user.core_api_key.get_secret_value() if user.core_api_key else None,
+            "openalex_api_key": (
+                user.openalex_api_key.get_secret_value() if user.openalex_api_key else None
+            ),
+            "springer_nature_api_key": (
+                user.springer_nature_api_key.get_secret_value()
+                if user.springer_nature_api_key
+                else None
+            ),
+            "elsevier_api_key": (
+                user.elsevier_api_key.get_secret_value() if user.elsevier_api_key else None
+            ),
+        }
+    )
     path = _config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")

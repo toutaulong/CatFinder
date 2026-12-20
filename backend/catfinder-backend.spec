@@ -7,11 +7,12 @@
 # and an adjacent `_internal/` dependency directory (PyInstaller onedir).
 
 import certifi
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 hiddenimports = (
     collect_submodules("uvicorn")
     + collect_submodules("sqlalchemy.dialects.sqlite")
+    + collect_submodules("keyring")
     + [
         "aiosqlite",
         "bs4",
@@ -27,7 +28,7 @@ hiddenimports = (
 datas = [
     (certifi.where(), "certifi"),
     ("catfinder/db/migrations", "catfinder/db/migrations"),
-]
+] + copy_metadata("keyring")
 
 a = Analysis(
     ["catfinder/main.py"],

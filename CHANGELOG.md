@@ -4,6 +4,8 @@ All notable changes to CatFinder are documented in this file. The app follows
 semantic versioning; `schema_version`, `archive_version`, and `scoring_version`
 are versioned separately from the application version.
 
+## 0.1.15 — Major security implementation
+
 ## 0.1.14 — run cancellation & startup fixes
 
 - Run cancellation is now honoured promptly: discovery stops mid-scan instead of

@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "catfinder-backend"
-version = "0.1.14"
+version = "0.1.15"
 description = "CatFinder backend - discovery, scoring, retrieval and archiving pipeline"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Artem Kosianchuk" }]
@@ -25,6 +25,8 @@ dependencies = [
     "email-validator==2.3.0",
     "certifi==2026.7.22",
     "python-multipart==0.0.32",
+    "keyring>=25",
+    "secretstorage>=3.3; sys_platform == 'linux'",
 ]
 
 [project.optional-dependencies]
